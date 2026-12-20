@@ -19,7 +19,7 @@ python3 lottomax_check.py --images [DIR] [--open]                      # OCR Lot
 python3 lottomax_check.py --file --date 2026-11-24                     # a specific draw
 ```
 
-The exit code is 0 when anything wins and 1 otherwise. That is intentional, not an error. Expected failures (no draw, network down, API moved, no images, OCR missing) also exit 1, with a one-line message on stderr; usage errors exit 2 (argparse).
+Exit codes (`EXIT_WIN`, `EXIT_NO_WIN`, `EXIT_ERROR`): 0 when anything wins, 1 when nothing wins (intentional, not an error), 2 for usage errors (argparse), 3 when the check could not run (no draw, network down, API moved, no images, OCR missing), with a one-line message on stderr.
 
 There is no linter config and no build step. Every run of the tool calls the live PlayNow API.
 
@@ -34,16 +34,17 @@ UPDATE_GOLDEN=1 python3 -m unittest tests.test_golden # regenerate golden files,
 - `tests/fixtures/draw.json` is a real API response (draw #1297, Dec 18, 2026). `tests/helpers.fake_fetch_json` serves it for that date and raises `DrawNotFound` for any other date.
 - `tests/fixtures/ocr_items.json` is RapidOCR's output for `LottoMax-00-Example.jpeg`, so `parse_ticket` is tested without RapidOCR.
 - `tests/test_errors.py` covers fetch failures (urllib and the curl fallback), `get_draw` edge cases and that `main()` turns each `LottoMaxError` into a message.
+- `tests/test_reports.py` covers formatting rules the golden fixtures don't reach: unknown vs zero money, prizes missing from the draw data, ticket order, and the HTML empty-section wording.
 - `tests/test_golden.py` runs `main()` end to end (`--file`, `--mode`, `--images` with stubbed OCR) and compares the `.txt`/`.html` files with `tests/golden/`. Timestamps and the fixtures path are masked. A refactor must leave these files unchanged; regenerate them only for intended output changes.
 
 ## Architecture
 
 There are five modules. `lottomax_check.py` is the entry point and imports the other four. Matching happens only in `lottomax_check.build_results()`; the two report modules only format its `DrawResult`.
 
-- **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `Selection` (a line to check, with its `label` and `ticket`), `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult` (with a computed `won`), `Ticket`, `TicketGroup` (tickets sharing a draw date, with that draw's result or `None`) and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`.
+- **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `Selection` (a line to check, with its `label` and `ticket`), `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult` (with a computed `won`), `Ticket`, `TicketGroup` (tickets sharing a draw date, with that draw's result or `None`) and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`. Money rule for both reports: `None` means unknown and shows `-`; any number, 0 included, shows as `$x.xx`. `prize_for` returns `None` when a prize isn't in the draw data, and totals count it as 0.
 
 - **`lottomax_check.py`**: fetching, parsing, matching and the CLI. It prints nothing and exits nowhere except through `main()` and its `run_single`/`run_file`/`run_images` helpers.
-  - Errors: every expected failure is a `models.LottoMaxError` subclass with a message for the user (`DrawNotFound`, `FetchFailed`, `ApiChanged`, `NoTicketImages`, `ticket_ocr.OCRError`). `main()` catches `LottoMaxError` in one place and exits with its message. Raise one of these instead of calling `sys.exit` in library code; any other exception is a bug and keeps its traceback.
+  - Errors: every expected failure is a `models.LottoMaxError` subclass with a message for the user (`DrawNotFound`, `FetchFailed`, `ApiChanged`, `NoTicketImages`, `ticket_ocr.OCRError`). `main()` catches `LottoMaxError` in one place, prints its message to stderr and returns `EXIT_ERROR` (3). Raise one of these instead of calling `sys.exit` in library code; any other exception is a bug and keeps its traceback.
   - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response raises `ApiChanged` with a hint to update `API_URL`. Network and unexpected HTTP errors (urllib or curl) raise `FetchFailed`.
   - `fetch_json` uses `urllib` and falls back to `curl` when Python has no SSL root certificates (common with python.org installs on macOS). `certifi` is optional.
   - `get_draw(None)` walks back from today (or `today=`, for tests) over draw days (`DRAW_WEEKDAYS` = Tuesday and Friday), up to `MAX_LOOKBACK_DAYS`, until it finds a published draw. `get_draw(date)` raises `DrawNotFound` for HTTP 400/404, an empty body or an empty `drawNbrs`.
@@ -56,7 +57,7 @@ There are five modules. `lottomax_check.py` is the entry point and imports the o
 - **`text_report.py`**: `render_single` (`--mode`, `detail` = `--verbose`), `render_file` (`--file`) and `render_tickets` (`--images`). Each returns the whole report as one string, ending with `final_message(won)`. `fmt()` (the `[NN]`/`(NN)` number formatting) lives here.
 - **`html_report.py`**: `render(results, tickets=None)` takes one `DrawResult` or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
 
-`--images` flow: `main()` finds the images, then `check_images(paths, date)` OCRs each ticket and picks its draw date (`--date`, else the date on the ticket, else the latest draw). It returns the tickets and a list of `TicketGroup`, one per draw date, each checked against its own draw. Line labels look like `"LottoMax-01 · line 2"` and are for display only. `summarize_tickets(groups)` adds up each ticket's lines by `line.ticket` and compares the total with the app's "has won" amount, flagging differences. The text TICKETS table is in draw-date order; the HTML one is sorted by name.
+`--images` flow: `main()` finds the images, then `check_images(paths, date)` OCRs each ticket and picks its draw date (`--date`, else the date on the ticket, else the latest draw). It returns the tickets and a list of `TicketGroup`, one per draw date, each checked against its own draw. Line labels look like `"LottoMax-01 · line 2"` and are for display only. `summarize_tickets(tickets, groups)` adds up each ticket's lines by `line.ticket` and compares the total with the app's "has won" amount, flagging differences. Both reports list tickets in image order (the numeric order `find_ticket_images` returns).
 
 ## Numbers file format
 

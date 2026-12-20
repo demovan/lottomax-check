@@ -40,7 +40,18 @@ python3 lottomax_check.py --file --date 2026-12-08
 
 Run `python3 lottomax_check.py --help` to see all the options. Use `--output results.txt` to get a plain-text report instead of HTML.
 
+The exit code tells scripts what happened:
+
+| Code | Meaning |
+|---|---|
+| 0 | Something won |
+| 1 | Nothing won |
+| 2 | Bad arguments |
+| 3 | The check could not run (no draw for that date, no network, no images, OCR not installed) |
+
 ### Numbers file
+
+Numbers can be separated by `-`, `,` or spaces. LottoMax lines can't repeat a number; Extra lines can.
 
 ```text
 1) LottoMax

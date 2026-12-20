@@ -171,6 +171,8 @@ def render_draw(r, multi=False):
     bonus_nbr = r.bonus
     wins, total, best_main = summarize(r)
     checked = len(main_lines) + len(extra_lines)
+    # only --file and --images can have an empty section; --file sets source_file
+    where = "in the file" if r.source_file else "on the tickets"
 
     hero_kind = "hero-win" if wins else ""
     headline = ("You have a winning selection!" if wins
@@ -182,7 +184,7 @@ def render_draw(r, multi=False):
     sections = []
     if r.show_main:
         cards = "".join(main_card(k, l, bonus_nbr) for k, l in enumerate(main_lines, 1)) \
-            or '<p class="dim empty">No LottoMax numbers in the file.</p>'
+            or f'<p class="dim empty">No LottoMax numbers {where}.</p>'
         mine_all = {n for line in main_lines for n in line.numbers}
         sections.append(f"""
       <section>
@@ -205,7 +207,7 @@ def render_draw(r, multi=False):
         if r.extra_winning:
             win_slots = "".join(ball(x, "win-extra") for x in r.extra_winning)
             cards = "".join(extra_card(k, l) for k, l in enumerate(extra_lines, 1)) \
-                or '<p class="dim empty">No Extra numbers in the file.</p>'
+                or f'<p class="dim empty">No Extra numbers {where}.</p>'
         else:
             win_slots, cards = "", '<p class="dim empty">No EXTRA numbers for this draw.</p>'
         sections.append(f"""
@@ -238,7 +240,7 @@ def render_draw(r, multi=False):
     <div class="stats">
       {stat('Lines checked', checked, f"{len(main_lines)} LottoMax · {len(extra_lines)} Extra")}
       {stat('Winning selections', wins, '', 'good' if wins else '')}
-      {stat('Prizes', money(total) if total else '$0', 'win-or-share amounts' if total else '', 'good' if total else '')}
+      {stat('Prizes', money(total), 'win-or-share amounts' if total else '', 'good' if total else '')}
       {stat('Best main match', f'{best_main}/7' if main_lines else '-')}
     </div>
   </header>
@@ -251,7 +253,7 @@ def tickets_block(tickets):
     rows = []
     for t in tickets:
         app = money(t.app_won) if t.app_won is not None else '<span class="dim">-</span>'
-        ours = money(t.total) if t.total else ("$0" if t.total == 0 else "?")
+        ours = money(t.total) if t.total is not None else '<span class="dim">-</span>'
         if t.mismatch:
             check = badge("differs from app", "bad")
         elif t.app_won is not None:
@@ -298,7 +300,7 @@ def render(results, tickets=None):
     <div class="stats">
       {stat('Lines checked', lines)}
       {stat('Winning selections', wins, '', 'good' if wins else '')}
-      {stat('Prizes', money(total) if total else '$0', '', 'good' if total else '')}
+      {stat('Prizes', money(total), '', 'good' if total else '')}
       {stat('Draws', len(results), ', '.join(escape(r.draw_date) for r in results))}
     </div>
   </header>"""

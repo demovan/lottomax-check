@@ -159,7 +159,7 @@ def _lines(r):
 # --images: ticket screenshots, one block per draw date
 # --------------------------------------------------------------------------- #
 def render_tickets(tickets, groups, summaries, checked_at):
-    """tickets in image order, TicketGroups in date order, TicketSummary rows."""
+    """tickets in image order, TicketGroups in date order, TicketSummary rows (shown as given)."""
     parts = [f"Checked on {checked_at}",
              f"Ticket images: {', '.join(t.name for t in tickets)}",
              LEGEND]
@@ -177,8 +177,7 @@ def render_tickets(tickets, groups, summaries, checked_at):
 
     parts.append("\nTICKETS")
     for row in summaries:
-        app = money(row.app_won) if row.app_won is not None else "-"
-        ours = f"${row.total:,.2f}" if row.total is not None else "?"
+        app, ours = money(row.app_won), money(row.total)
         flag = "  <-- differs from the app" if row.mismatch else ""
         parts.append(f"  {row.name:<18} draw {row.draw}  lines {row.lines}  extra {row.extras}  "
                      f"app says {app:<8} we found {ours}{flag}")

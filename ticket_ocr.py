@@ -53,9 +53,10 @@ def _engine():
     """Create the RapidOCR engine once (loading the models takes ~1-2 s)."""
     global _ENGINE
     if _ENGINE is None:
-        warnings.filterwarnings("ignore", module="urllib3")  # noisy on some Pythons
         try:
-            from rapidocr import RapidOCR
+            with warnings.catch_warnings():  # urllib3 warns on import with some Pythons
+                warnings.filterwarnings("ignore", module="urllib3")
+                from rapidocr import RapidOCR
         except ImportError as e:
             raise OCRError(
                 "Reading images needs RapidOCR. Install it with:\n"

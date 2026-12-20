@@ -1,43 +1,8 @@
 #!/usr/bin/env python3
-"""
-Check your LOTTO MAX numbers against the results published on PlayNow (BCLC).
+"""Check LOTTO MAX numbers against the results BCLC publishes on PlayNow.
 
-The page https://www.playnow.com/lottery/lotto-max-winning-numbers/ loads its
-numbers from a JSON service, so this script reads that service directly:
-    https://www.playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>
-
-Usage examples:
-    # Option 1: 7 numbers -> main draw, all MAXMILLIONS and all MAXPLUS draws
-    python3 lottomax_check.py --mode main --numbers 3,11,19,24,32,40,47
-
-    # Option 2: 4 numbers -> EXTRA
-    python3 lottomax_check.py --mode extra --numbers 6,71,90,93
-
-    # Option 3: check every line of a numbers file and save an HTML results page
-    python3 lottomax_check.py --file                      # uses ./lottomax-numbers
-    python3 lottomax_check.py --file --open               # ...and open it in the browser
-    python3 lottomax_check.py --file my-numbers --output my-results.html
-    python3 lottomax_check.py --file --output results.txt # plain-text report instead
-
-    # Option 4: read ticket screenshots LottoMax-01.jpeg, LottoMax-02.jpeg, ...
-    #           (PlayNow app "My Tickets" screen) with OCR and check them
-    python3 lottomax_check.py --images                    # images in the current folder
-    python3 lottomax_check.py --images ~/Downloads --open
-    ~/.venvs/lottomax/bin/python lottomax_check.py --images --open
-
-    # Specific draw date (default: the ticket's draw date, else the most recent draw)
-    python3 lottomax_check.py --file --date 2026-11-24
-
-Numbers file format (numbers separated by "-"):
-    1) LottoMax
-    04-10-13-21-34-41-42
-    05-06-13-21-36-38-48
-
-    2) Extra
-    16-30-59-81
-
-In the output, matching numbers are shown in [brackets]; a matched bonus
-number is shown in (parentheses).
+See README.md for usage and the numbers file format, and CLAUDE.md for how the
+code is organized. Run with --help for every option.
 """
 
 import argparse
@@ -66,6 +31,8 @@ MAX_LOOKBACK_DAYS = 15  # how far back get_draw(None) looks for the latest draw
 
 DIV_MAXMILLIONS = 15
 DIV_MAXPLUS = 16
+
+EXIT_WIN, EXIT_NO_WIN, EXIT_ERROR = 0, 1, 3  # argparse uses 2 for usage errors
 
 DEFAULT_FILE = "lottomax-numbers.txt"
 DEFAULT_RESULTS = "lottomax-results.html"
@@ -245,10 +212,11 @@ def split_bonus_draws(draw):
 
 
 def prize_for(breakdown, desc):
+    """Prize amount for a description such as "6/7+Bonus", or None when it isn't listed."""
     for g in breakdown:
         if g.get("desc") == desc or g.get("abbrev") == desc:
-            return g.get("prizeAmount", 0)
-    return 0
+            return g.get("prizeAmount")
+    return None
 
 
 # --------------------------------------------------------------------------- #
@@ -280,7 +248,7 @@ def bonus_results(draw, mine):
     results = []
     for name, sets, div in (("MAXMILLIONS", mm_sets, DIV_MAXMILLIONS),
                             ("MAXPLUS", mp_sets, DIV_MAXPLUS)):
-        prizes = {g["seqNbr"]: g["prizeAmount"] for g in breakdown if g["prizeDiv"] == div}
+        prizes = {g["seqNbr"]: g.get("prizeAmount") for g in breakdown if g["prizeDiv"] == div}
         best_i, best_hits, winners, per_set = 0, set(), {}, []
         for i, s in enumerate(sets, 1):
             h = mine_set & set(s)
@@ -288,7 +256,7 @@ def bonus_results(draw, mine):
             if len(h) > len(best_hits):
                 best_i, best_hits = i, h
             if len(h) == 7:
-                winners[i] = prizes.get(i, 0)
+                winners[i] = prizes.get(i)
         results.append(BonusResult(name, sets, best_i, best_hits, winners, per_set))
     return results
 
@@ -382,21 +350,21 @@ def check_images(paths, date_override):
     return tickets, groups
 
 
-def summarize_tickets(groups):
-    """One TicketSummary per ticket, in draw-date order. The total is what we found for
+def summarize_tickets(tickets, groups):
+    """One TicketSummary per ticket, in image order. The total is what we found for
     the ticket's lines (None when its draw could not be checked)."""
-    rows = []
+    rows = {}
     for g in groups:
         for t in g.tickets:
             total = None
             if g.result is not None:
                 total = sum(line.total for line in g.result.main + g.result.extra
                             if line.ticket == t.name)
-            rows.append(TicketSummary(
+            rows[id(t)] = TicketSummary(
                 name=t.name, draw=g.date.strftime(DATE_FMT), date_source=t.date_source,
                 lines=len(t.main), extras=len(t.extra), wager_id=t.wager_id,
-                app_won=t.app_won, total=total))
-    return rows
+                app_won=t.app_won, total=total)
+    return [rows[id(t)] for t in tickets]
 
 
 # --------------------------------------------------------------------------- #
@@ -416,7 +384,9 @@ def build_parser():
                "  --images [DIR]: read ticket screenshots LottoMax-01.jpeg, LottoMax-02.jpeg...\n"
                "                 with OCR (RapidOCR), check each against its draw date and save\n"
                f"                 an HTML page (default {DEFAULT_TICKET_RESULTS})\n"
-               "\n--output ending in .html writes the HTML page, anything else a text report.",
+               "\n--output ending in .html writes the HTML page, anything else a text report.\n"
+               "\nExit codes: 0 = something won, 1 = nothing won, 2 = bad arguments,\n"
+               "            3 = the check could not run (no draw, network, OCR...).",
     )
     p.add_argument("-m", "--mode", choices=["main", "extra", "1", "2"],
                    help="main (or 1) = 7 numbers; extra (or 2) = 4 EXTRA numbers")
@@ -439,7 +409,7 @@ def build_parser():
 
 
 def main(argv=None):
-    """Exit code: 0 when anything wins, 1 otherwise (also on errors)."""
+    """Return the exit code: EXIT_WIN, EXIT_NO_WIN or EXIT_ERROR (argparse exits with 2)."""
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
@@ -465,8 +435,9 @@ def main(argv=None):
                 parser.error(str(e))
             won = run_single(args, spec, numbers)
     except LottoMaxError as e:
-        sys.exit(str(e))
-    return 0 if won else 1
+        print(e, file=sys.stderr)
+        return EXIT_ERROR
+    return EXIT_WIN if won else EXIT_NO_WIN
 
 
 def run_single(args, spec, numbers):
@@ -505,13 +476,12 @@ def run_images(args):
     checked_at = now_text()
     print(f"Reading {len(paths)} ticket image{'s' if len(paths) != 1 else ''}...")
     tickets, groups = check_images(paths, args.date)
-    summaries = summarize_tickets(groups)
+    summaries = summarize_tickets(tickets, groups)
     text = text_report.render_tickets(tickets, groups, summaries, checked_at)
     print(text)
     results = [g.result for g in groups if g.result is not None]
     output = args.output or os.path.join(os.path.abspath(args.images), DEFAULT_TICKET_RESULTS)
-    write_output(output, text, lambda: html_report.render(
-        results, tickets=sorted(summaries, key=lambda s: s.name)), args.open)
+    write_output(output, text, lambda: html_report.render(results, tickets=summaries), args.open)
     return any(r.won for r in results)
 
 

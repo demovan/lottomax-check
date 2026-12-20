@@ -40,7 +40,8 @@ def is_free_play(category):
 
 
 def money(x):
-    return f"${x:,.2f}" if x else "-"
+    """None means unknown and shows "-"; any amount, 0 included, shows as $x.xx."""
+    return "-" if x is None else f"${x:,.2f}"
 
 
 # --------------------------------------------------------------------------- #
@@ -59,7 +60,7 @@ class MainResult:
     hits: Set[int]
     has_bonus: bool
     category: Optional[str]  # e.g. "6/7+Bonus"; None = no prize
-    amount: float
+    amount: Optional[float]  # 0 without a prize; None = prize not listed in the draw data
 
 
 @dataclass
@@ -69,14 +70,14 @@ class BonusResult:
     sets: List[List[int]]
     best_index: int  # 0 when no set shares a number with the line
     best_hits: Set[int]
-    winners: Dict[int, float]  # set index -> prize, for 7/7 matches
+    winners: Dict[int, Optional[float]]  # set index -> prize (None = not listed), for 7/7 matches
     hits_per_set: List[Set[int]]
 
 
 @dataclass
 class ExtraResult:
     hits: Set[int]
-    amount: float
+    amount: Optional[float]  # 0 without a prize; None = prize not listed in the draw data
 
 
 @dataclass
@@ -93,7 +94,7 @@ class MainLine:
 
     @property
     def total(self):
-        return (self.result.amount or 0) + sum(sum(b.winners.values()) for b in self.bonus)
+        return (self.result.amount or 0) + sum(a or 0 for b in self.bonus for a in b.winners.values())
 
 
 @dataclass

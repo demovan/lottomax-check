@@ -132,8 +132,8 @@ class GetDrawTest(unittest.TestCase):
 
 
 class CliErrorTest(unittest.TestCase):
-    """main() turns every LottoMaxError into a message and exit, with nothing on stdout
-    but what was printed before the failure."""
+    """main() turns every LottoMaxError into one line on stderr and exit code 3, with
+    nothing on stdout but what was printed before the failure."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -143,39 +143,42 @@ class CliErrorTest(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def run_cli(self, *args):
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout), self.assertRaises(SystemExit) as cm:
-            lc.main(list(args))
-        return cm.exception.code, stdout.getvalue()
+        """Returns (stderr, stdout) after checking the exit code is EXIT_ERROR."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = lc.main(list(args))
+        self.assertEqual(code, lc.EXIT_ERROR)
+        self.assertEqual(code, 3)
+        return stderr.getvalue(), stdout.getvalue()
 
     def test_unknown_date(self):
-        code, _ = self.run_cli("--mode", "extra", "--numbers", "1,2,3,4", "--date", "2026-12-19")
-        self.assertEqual(code, "No LOTTO MAX draw found for 2026-12-19 (draws are Tuesday and Friday).")
+        err, _ = self.run_cli("--mode", "extra", "--numbers", "1,2,3,4", "--date", "2026-12-19")
+        self.assertEqual(err, "No LOTTO MAX draw found for 2026-12-19 (draws are Tuesday and Friday).\n")
 
     def test_file_mode_unknown_date_writes_nothing(self):
         numbers = os.path.join(self.tmp, "numbers.txt")
         with open(numbers, "w") as f:
             f.write("1) LottoMax\n1-2-3-4-5-6-7\n")
-        code, _ = self.run_cli("--file", numbers, "--date", "2026-12-19")
-        self.assertIn("No LOTTO MAX draw found", code)
+        err, _ = self.run_cli("--file", numbers, "--date", "2026-12-19")
+        self.assertIn("No LOTTO MAX draw found", err)
         self.assertEqual(os.listdir(self.tmp), ["numbers.txt"])
 
     def test_api_changed(self):
         with mock.patch.object(lc, "fetch_json", side_effect=lc.ApiChanged("moved; check API_URL")):
-            code, _ = self.run_cli("--mode", "main", "--numbers", "1,2,3,4,5,6,7")
-        self.assertEqual(code, "moved; check API_URL")
+            err, _ = self.run_cli("--mode", "main", "--numbers", "1,2,3,4,5,6,7")
+        self.assertEqual(err, "moved; check API_URL\n")
 
     def test_no_images(self):
-        code, out = self.run_cli("--images", self.tmp)
-        self.assertEqual(code, f"No LottoMax-NN.jpeg images found in {os.path.abspath(self.tmp)}")
+        err, out = self.run_cli("--images", self.tmp)
+        self.assertEqual(err, f"No LottoMax-NN.jpeg images found in {os.path.abspath(self.tmp)}\n")
         self.assertEqual(out, "")
 
     def test_ocr_unavailable(self):
         open(os.path.join(self.tmp, "LottoMax-01.jpeg"), "w").close()
         with mock.patch.object(ticket_ocr, "read_tickets",
                                side_effect=ticket_ocr.OCRError("Reading images needs RapidOCR.")):
-            code, out = self.run_cli("--images", self.tmp)
-        self.assertEqual(code, "Reading images needs RapidOCR.")
+            err, out = self.run_cli("--images", self.tmp)
+        self.assertEqual(err, "Reading images needs RapidOCR.\n")
         self.assertEqual(out, "Reading 1 ticket image...\n")
 
     def test_usage_errors_still_exit_2(self):
