@@ -10,6 +10,11 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
+class LottoMaxError(Exception):
+    """An expected failure whose message is meant for the user. lottomax_check.main()
+    prints it and exits; anything else is a bug and keeps its traceback."""
+
+
 DATE_FMT = "%b %d, %Y"  # PlayNow's drawDate format, e.g. "Dec 18, 2026"
 FREE_PLAY_CATEGORY = "3/7"  # this main-draw prize is paid as a free play
 

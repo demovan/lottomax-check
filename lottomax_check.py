@@ -57,11 +57,12 @@ import html_report
 import text_report
 import ticket_ocr
 from models import (DATE_FMT, EXTRA, MAIN, BonusResult, DrawResult, ExtraLine, ExtraResult,
-                    MainLine, MainResult, Selection, TicketGroup, TicketSummary)
+                    LottoMaxError, MainLine, MainResult, Selection, TicketGroup, TicketSummary)
 
 API_URL = "https://www.playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/{date}"
 USER_AGENT = "Mozilla/5.0 (lottomax-check script)"
 DRAW_WEEKDAYS = (1, 4)  # Tuesday, Friday
+MAX_LOOKBACK_DAYS = 15  # how far back get_draw(None) looks for the latest draw
 
 DIV_MAXMILLIONS = 15
 DIV_MAXPLUS = 16
@@ -72,10 +73,27 @@ DEFAULT_TICKET_RESULTS = "lottomax-tickets-results.html"
 
 
 # --------------------------------------------------------------------------- #
+# Errors: all are LottoMaxError, whose message main() shows to the user
+# --------------------------------------------------------------------------- #
+class DrawNotFound(LottoMaxError):
+    """No published draw for the requested date."""
+
+
+class FetchFailed(LottoMaxError):
+    """PlayNow could not be reached, or answered with an unexpected HTTP error."""
+
+
+class ApiChanged(LottoMaxError):
+    """PlayNow answered with something that isn't draw JSON."""
+
+
+class NoTicketImages(LottoMaxError):
+    """--images found no LottoMax-NN.jpeg files."""
+
+
+# --------------------------------------------------------------------------- #
 # Fetching
 # --------------------------------------------------------------------------- #
-class DrawNotFound(Exception):
-    pass
 
 
 def _fetch_with_urllib(url):
@@ -111,38 +129,49 @@ def _fetch_with_curl(url):
     if code in ("400", "404"):
         raise DrawNotFound(url)
     if code != "200":
-        raise RuntimeError(f"HTTP {code} from {url}")
+        raise FetchFailed(f"Could not fetch {url}: HTTP {code}")
     return body
 
 
 def fetch_json(url):
     """Fetch JSON. Falls back to curl when Python lacks SSL root certificates
-    (common with python.org installs on macOS)."""
+    (common with python.org installs on macOS).
+    Raises DrawNotFound (HTTP 400/404 or empty body), FetchFailed or ApiChanged."""
     try:
-        text = _fetch_with_urllib(url)
-    except urllib.error.URLError as e:
-        if isinstance(e.reason, ssl.SSLError) and shutil.which("curl"):
-            text = _fetch_with_curl(url)
-        else:
-            raise
+        try:
+            text = _fetch_with_urllib(url)
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, ssl.SSLError) and shutil.which("curl"):
+                text = _fetch_with_curl(url)
+            else:
+                raise
+    except (OSError, subprocess.SubprocessError) as e:  # URLError is an OSError
+        raise FetchFailed(f"Could not fetch {url}: {e}") from e
     if not text.strip():
         raise DrawNotFound(url)
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        raise SystemExit(
+        raise ApiChanged(
             f"Unexpected (non-JSON) response from {url}\n"
             "PlayNow may have moved its draw service again; check API_URL in this script.\n"
-            f"Response starts with: {text.strip()[:120]!r}")
+            f"Response starts with: {text.strip()[:120]!r}") from None
 
 
-def get_draw(date=None):
-    """Return the draw for `date`, or the most recent draw if date is None."""
+def get_draw(date=None, today=None):
+    """Return the draw for `date`, or the most recent draw if date is None.
+    Raises DrawNotFound with a message for the user when there is none."""
     if date:
-        return fetch_json(API_URL.format(date=date.isoformat()))
+        try:
+            data = fetch_json(API_URL.format(date=date.isoformat()))
+        except DrawNotFound:
+            data = {}
+        if not data.get("drawNbrs"):
+            raise DrawNotFound(f"No LOTTO MAX draw found for {date} (draws are Tuesday and Friday).")
+        return data
 
-    day = dt.date.today()
-    for _ in range(15):
+    day = today or dt.date.today()
+    for _ in range(MAX_LOOKBACK_DAYS):
         if day.weekday() in DRAW_WEEKDAYS:
             try:
                 data = fetch_json(API_URL.format(date=day.isoformat()))
@@ -151,7 +180,7 @@ def get_draw(date=None):
             except DrawNotFound:
                 pass  # today's draw not published yet
         day -= dt.timedelta(days=1)
-    raise SystemExit("Could not find a recent LOTTO MAX draw.")
+    raise DrawNotFound("Could not find a recent LOTTO MAX draw.")
 
 
 # --------------------------------------------------------------------------- #
@@ -306,10 +335,7 @@ def now_text():
 def check_images(paths, date_override):
     """OCR the ticket images and check each ticket against its own draw.
     Returns (tickets in image order, TicketGroups in draw-date order)."""
-    try:
-        tickets = ticket_ocr.read_tickets(paths)
-    except ticket_ocr.OCRError as e:
-        sys.exit(str(e))
+    tickets = ticket_ocr.read_tickets(paths)
 
     latest = None
     by_date = {}
@@ -376,7 +402,7 @@ def summarize_tickets(groups):
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
-def main():
+def build_parser():
     p = argparse.ArgumentParser(
         description="Check LOTTO MAX numbers against PlayNow results.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -409,90 +435,98 @@ def main():
                    help="draw date YYYY-MM-DD (default: most recent draw)")
     p.add_argument("-v", "--verbose", action="store_true",
                    help="(main mode) list every MAXMILLIONS/MAXPLUS set")
-    args = p.parse_args()
+    return p
 
-    mode = nums = None
-    if args.images:
-        if args.file or args.mode or args.numbers:
-            p.error("use --images on its own (not with --file/--mode/--numbers)")
-        if not os.path.isdir(args.images):
-            p.error(f"folder not found: {args.images}")
-        paths = ticket_ocr.find_ticket_images(args.images)
-        if not paths:
-            sys.exit(f"No LottoMax-NN.jpeg images found in {os.path.abspath(args.images)}")
-        checked_at = now_text()
-        print(f"Reading {len(paths)} ticket image{'s' if len(paths) != 1 else ''}...")
-        tickets, groups = check_images(paths, args.date)
-        summaries = summarize_tickets(groups)
-        text = text_report.render_tickets(tickets, groups, summaries, checked_at)
-        print(text)
-        output = args.output or os.path.join(os.path.abspath(args.images), DEFAULT_TICKET_RESULTS)
-        if output.lower().endswith((".html", ".htm")):
-            results = [g.result for g in groups if g.result is not None]
-            with open(output, "w", encoding="utf-8") as f:
-                f.write(html_report.render(results, tickets=sorted(summaries, key=lambda s: s.name)))
-        else:
-            _save_text(output, text)
-        _finish(output, args.open)
-        won = any(g.result.won for g in groups if g.result is not None)
-        return 0 if won else 1
 
-    if args.file:
-        if args.mode or args.numbers:
-            p.error("use either --file or --mode/--numbers, not both")
-        if not os.path.isfile(args.file):
-            p.error(f"numbers file not found: {args.file}")
-        output = args.output or os.path.join(
-            os.path.dirname(os.path.abspath(args.file)), DEFAULT_RESULTS)
-    else:
-        if not (args.mode and args.numbers):
-            p.error("give --mode and --numbers, or use --file")
-        output = args.output
-        mode = {"1": "main", "2": "extra"}.get(args.mode, args.mode)
-        try:
-            nums = parse_numbers(args.numbers, MAIN if mode == "main" else EXTRA)
-        except ValueError as e:
-            p.error(str(e))
-
+def main(argv=None):
+    """Exit code: 0 when anything wins, 1 otherwise (also on errors)."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
     try:
-        draw = get_draw(args.date)
-    except DrawNotFound:
-        sys.exit(f"No LOTTO MAX draw found for {args.date} (draws are Tuesday and Friday).")
-
-    if args.file:
-        main_lines, extra_lines, errors = parse_numbers_file(args.file)
-        results = build_results(draw, [Selection(n) for n in main_lines],
-                                [Selection(n) for n in extra_lines], errors, args.file)
-        text = text_report.render_file(results)
-    else:
-        selection = [Selection(nums)]
-        results = build_results(draw, selection if mode == "main" else [],
-                                selection if mode == "extra" else [],
-                                show_main=mode == "main", show_extra=mode == "extra")
-        text = text_report.render_single(results, detail=args.verbose)
-    print(text)
-
-    if output:
-        path = os.path.abspath(output)
-        if path.lower().endswith((".html", ".htm")):
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(html_report.render(results))
+        if args.images:
+            if args.file or args.mode or args.numbers:
+                parser.error("use --images on its own (not with --file/--mode/--numbers)")
+            if not os.path.isdir(args.images):
+                parser.error(f"folder not found: {args.images}")
+            won = run_images(args)
+        elif args.file:
+            if args.mode or args.numbers:
+                parser.error("use either --file or --mode/--numbers, not both")
+            if not os.path.isfile(args.file):
+                parser.error(f"numbers file not found: {args.file}")
+            won = run_file(args)
         else:
-            _save_text(path, text)
-        _finish(path, args.open)
-    return 0 if results.won else 1
+            if not (args.mode and args.numbers):
+                parser.error("give --mode and --numbers, or use --file")
+            spec = MAIN if args.mode in ("main", "1") else EXTRA
+            try:
+                numbers = parse_numbers(args.numbers, spec)
+            except ValueError as e:
+                parser.error(str(e))
+            won = run_single(args, spec, numbers)
+    except LottoMaxError as e:
+        sys.exit(str(e))
+    return 0 if won else 1
 
 
-def _save_text(path, text):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.rstrip() + "\n")
+def run_single(args, spec, numbers):
+    """--mode main / --mode extra. Returns True when the selection wins."""
+    selection = [Selection(numbers)]
+    is_main = spec is MAIN
+    results = build_results(get_draw(args.date), selection if is_main else [],
+                            [] if is_main else selection,
+                            show_main=is_main, show_extra=not is_main)
+    text = text_report.render_single(results, detail=args.verbose)
+    print(text)
+    if args.output:
+        write_output(args.output, text, lambda: html_report.render(results), args.open)
+    return results.won
 
 
-def _finish(path, open_it):
+def run_file(args):
+    """--file. Returns True when any line wins."""
+    draw = get_draw(args.date)
+    main_lines, extra_lines, errors = parse_numbers_file(args.file)
+    results = build_results(draw, [Selection(n) for n in main_lines],
+                            [Selection(n) for n in extra_lines], errors, args.file)
+    text = text_report.render_file(results)
+    print(text)
+    output = args.output or os.path.join(os.path.dirname(os.path.abspath(args.file)),
+                                         DEFAULT_RESULTS)
+    write_output(output, text, lambda: html_report.render(results), args.open)
+    return results.won
+
+
+def run_images(args):
+    """--images. Returns True when any ticket line wins."""
+    paths = ticket_ocr.find_ticket_images(args.images)
+    if not paths:
+        raise NoTicketImages(f"No LottoMax-NN.jpeg images found in {os.path.abspath(args.images)}")
+    checked_at = now_text()
+    print(f"Reading {len(paths)} ticket image{'s' if len(paths) != 1 else ''}...")
+    tickets, groups = check_images(paths, args.date)
+    summaries = summarize_tickets(groups)
+    text = text_report.render_tickets(tickets, groups, summaries, checked_at)
+    print(text)
+    results = [g.result for g in groups if g.result is not None]
+    output = args.output or os.path.join(os.path.abspath(args.images), DEFAULT_TICKET_RESULTS)
+    write_output(output, text, lambda: html_report.render(
+        results, tickets=sorted(summaries, key=lambda s: s.name)), args.open)
+    return any(r.won for r in results)
+
+
+def is_html(path):
+    return path.lower().endswith((".html", ".htm"))
+
+
+def write_output(path, text, render_html, open_it=False):
+    """Save the HTML page (render_html()) for .html/.htm paths, else the text report."""
     path = os.path.abspath(path)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(render_html() if is_html(path) else text.rstrip() + "\n")
     print(f"\nResults saved to: {path}")
     if open_it:
-        if path.lower().endswith((".html", ".htm")):
+        if is_html(path):
             webbrowser.open("file://" + path)
         else:
             print("(--open only applies to .html results)")

@@ -14,7 +14,7 @@ import os
 import re
 import warnings
 
-from models import Ticket
+from models import LottoMaxError, Ticket
 
 IMAGE_RE = re.compile(r"^lottomax-(\d+)\.jpe?g$", re.IGNORECASE)
 DATE_RE = re.compile(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})",
@@ -26,8 +26,9 @@ WON_AMOUNT_MAX_GAP = 0.12   # the "$x.xx" amount sits at most this far below "ha
 WAGER_ID_ROW_GAP = 0.02     # the wager id sits on the same row as its "Wager ID" label
 
 
-class OCRError(Exception):
-    pass
+class OCRError(LottoMaxError):
+    """OCR can't run at all (e.g. RapidOCR missing). A single unreadable image is not
+    an OCRError: it becomes an error on that ticket."""
 
 
 # --------------------------------------------------------------------------- #

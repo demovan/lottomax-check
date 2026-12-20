@@ -19,7 +19,7 @@ python3 lottomax_check.py --images [DIR] [--open]                      # OCR Lot
 python3 lottomax_check.py --file --date 2026-11-24                     # a specific draw
 ```
 
-The exit code is 0 when anything wins and 1 otherwise. That is intentional, not an error.
+The exit code is 0 when anything wins and 1 otherwise. That is intentional, not an error. Expected failures (no draw, network down, API moved, no images, OCR missing) also exit 1, with a one-line message on stderr; usage errors exit 2 (argparse).
 
 There is no linter config and no build step. Every run of the tool calls the live PlayNow API.
 
@@ -33,6 +33,7 @@ UPDATE_GOLDEN=1 python3 -m unittest tests.test_golden # regenerate golden files,
 
 - `tests/fixtures/draw.json` is a real API response (draw #1297, Dec 18, 2026). `tests/helpers.fake_fetch_json` serves it for that date and raises `DrawNotFound` for any other date.
 - `tests/fixtures/ocr_items.json` is RapidOCR's output for `LottoMax-00-Example.jpeg`, so `parse_ticket` is tested without RapidOCR.
+- `tests/test_errors.py` covers fetch failures (urllib and the curl fallback), `get_draw` edge cases and that `main()` turns each `LottoMaxError` into a message.
 - `tests/test_golden.py` runs `main()` end to end (`--file`, `--mode`, `--images` with stubbed OCR) and compares the `.txt`/`.html` files with `tests/golden/`. Timestamps and the fixtures path are masked. A refactor must leave these files unchanged; regenerate them only for intended output changes.
 
 ## Architecture
@@ -41,15 +42,16 @@ There are five modules. `lottomax_check.py` is the entry point and imports the o
 
 - **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `Selection` (a line to check, with its `label` and `ticket`), `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult` (with a computed `won`), `Ticket`, `TicketGroup` (tickets sharing a draw date, with that draw's result or `None`) and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`.
 
-- **`lottomax_check.py`**: fetching, parsing, matching and the CLI. It prints nothing except through `main()`.
-  - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response exits with a hint to update `API_URL`.
+- **`lottomax_check.py`**: fetching, parsing, matching and the CLI. It prints nothing and exits nowhere except through `main()` and its `run_single`/`run_file`/`run_images` helpers.
+  - Errors: every expected failure is a `models.LottoMaxError` subclass with a message for the user (`DrawNotFound`, `FetchFailed`, `ApiChanged`, `NoTicketImages`, `ticket_ocr.OCRError`). `main()` catches `LottoMaxError` in one place and exits with its message. Raise one of these instead of calling `sys.exit` in library code; any other exception is a bug and keeps its traceback.
+  - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response raises `ApiChanged` with a hint to update `API_URL`. Network and unexpected HTTP errors (urllib or curl) raise `FetchFailed`.
   - `fetch_json` uses `urllib` and falls back to `curl` when Python has no SSL root certificates (common with python.org installs on macOS). `certifi` is optional.
-  - `get_draw(None)` walks back from today over draw days (`DRAW_WEEKDAYS` = Tuesday and Friday) until it finds a published draw. An empty response raises `DrawNotFound`.
+  - `get_draw(None)` walks back from today (or `today=`, for tests) over draw days (`DRAW_WEEKDAYS` = Tuesday and Friday), up to `MAX_LOOKBACK_DAYS`, until it finds a published draw. `get_draw(date)` raises `DrawNotFound` for HTTP 400/404, an empty body or an empty `drawNbrs`.
   - Draw JSON fields used: `drawNbrs`, `bonusNbr`, `extraNbrs`, `bonusDraws`, `gameBreakdown`, `extraBreakdown`, `drawNbr`, `drawDate` (format `"%b %d, %Y"`).
   - `bonusDraws` holds the MAXMILLIONS sets first, then the MAXPLUS sets. `split_bonus_draws` divides them using the highest `seqNbr` of prize division 15 (MAXMILLIONS) in `gameBreakdown`. Division 16 is MAXPLUS.
   - Prize amounts are looked up by matching the description strings in `MAIN_PRIZES` (`"6/7+Bonus"` and so on) against `gameBreakdown`. EXTRA matches in any order (`"n/4"` in `extraBreakdown`). This rule was confirmed against a real ticket.
   - `build_results(draw, main, extra, ...)` takes lists of `Selection` and produces the `DrawResult` that both reports render.
-  - `main()` prints the text report and writes the same string for `.txt` output, so the console and the `.txt` file always match.
+  - The `run_*` functions print the text report and pass the same string to `write_output()`, which writes it for `.txt` output or calls the HTML renderer for `.html`/`.htm`. So the console and the `.txt` file always match. `main(argv=None)` accepts an argument list for tests.
 - **`ticket_ocr.py`**: reads `LottoMax-NN.jpeg` screenshots of the PlayNow app's "My Tickets" screen with RapidOCR. RapidOCR is imported lazily, so the other modes work without it. Parsing is layout-based. It finds anchor labels ("Draw Date", "Your Numbers", "Extra", "Ticket Details", "has won", "Wager ID") and groups number tokens into rows by normalized y position (`ROW_TOLERANCE`). It returns `Ticket` objects with raw rows. `check_images` validates the rows with `parse_numbers` and fills in `Ticket.main`, `.extra`, `.notes` and `.date_source`. The other layout distances (`WON_AMOUNT_MAX_GAP`, `WAGER_ID_ROW_GAP`) are named constants.
 - **`text_report.py`**: `render_single` (`--mode`, `detail` = `--verbose`), `render_file` (`--file`) and `render_tickets` (`--images`). Each returns the whole report as one string, ending with `final_message(won)`. `fmt()` (the `[NN]`/`(NN)` number formatting) lives here.
 - **`html_report.py`**: `render(results, tickets=None)` takes one `DrawResult` or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
