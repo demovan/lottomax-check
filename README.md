@@ -3,6 +3,7 @@
 Check your LOTTO MAX (Canada) numbers against the official results published by BCLC on [PlayNow](https://www.playnow.com/lottery/lotto-max-winning-numbers/).
 
 The tool checks:
+
 - the main draw (7 numbers plus the bonus number)
 - every MAXMILLIONS and MAXPLUS draw
 - EXTRA
@@ -10,6 +11,7 @@ The tool checks:
 It shows which of your numbers matched, what you won, and saves an HTML results page.
 
 There are three ways to use it:
+
 - **Numbers on the command line or in a file**: `lottomax_check.py --mode` / `--file`
 - **Ticket screenshots from the PlayNow app**, read with OCR: `lottomax_check.py --images`
 - **A web page** where you choose screenshots in the browser, also from your phone: `lottomax_web.py` (see [Web version](#web-version))
@@ -50,12 +52,12 @@ Run `python3 lottomax_check.py --help` to see all the options. Use `--output res
 
 The exit code tells scripts what happened:
 
-| Code | Meaning |
-|---|---|
-| 0 | Something won |
-| 1 | Nothing won |
-| 2 | Bad arguments |
-| 3 | The check could not run (no draw for that date, no network, no images, OCR not installed, the web server's port is in use) |
+| Code | Meaning                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Something won                                                                                                              |
+| 1    | Nothing won                                                                                                                |
+| 2    | Bad arguments                                                                                                              |
+| 3    | The check could not run (no draw for that date, no network, no images, OCR not installed, the web server's port is in use) |
 
 ### Numbers file
 
@@ -109,6 +111,10 @@ Start the server with `--lan`. It prints a second address, such as `http://192.1
 - `--lan` has **no password**: anyone on the same network can use the page while it runs. Don't use it on public Wi-Fi, and stop the server with Ctrl+C when you're done.
 - Your computer's firewall may ask whether to allow incoming connections the first time.
 - iPhone HEIC photos can't be read; screenshots are PNG, so they work.
+
+### Architecture diagram
+
+<img src="lottomax-check-diagram.png" alt="Architecture diagram" width="600">
 
 ### Privacy
 
