@@ -5,13 +5,16 @@ OCR uses RapidOCR (pip install rapidocr onnxruntime), which runs locally on
 Windows, macOS and Linux. Its models ship inside the pip package, so no extra
 download or separate OCR program is needed.
 
-    find_ticket_images(folder)   -> sorted list of LottoMax-NN.jpeg paths
-    read_tickets(paths)          -> list of models.Ticket
+    find_ticket_images(folder)        -> sorted list of LottoMax-NN.jpeg paths
+    read_tickets(paths, names=None)   -> list of models.Ticket
+
+Safe to call from several threads (the web version): OCR runs one image at a time.
 """
 
 import datetime as dt
 import os
 import re
+import threading
 import warnings
 
 from models import LottoMaxError, Ticket
@@ -47,6 +50,7 @@ def find_ticket_images(folder):
 # Running OCR
 # --------------------------------------------------------------------------- #
 _ENGINE = None
+_OCR_LOCK = threading.Lock()  # one shared engine: create it once, run one image at a time
 
 
 def _engine():
@@ -91,7 +95,8 @@ def run_ocr(paths):
     results = {}
     for path in paths:
         try:
-            results[path] = _ocr_image(path)
+            with _OCR_LOCK:
+                results[path] = _ocr_image(path)
         except OCRError:
             raise
         except Exception as e:  # unreadable image, etc.
@@ -192,12 +197,17 @@ def parse_ticket(items):
     return t
 
 
-def read_tickets(paths):
+def read_tickets(paths, names=None):
+    """OCR and parse each image. `names` (same order as `paths`) are the ticket names
+    shown in reports; the default is each file's base name."""
+    if names is None:
+        names = [os.path.basename(p) for p in paths]
+    if len(names) != len(paths):
+        raise ValueError("read_tickets: names and paths differ in length")
     ocr = run_ocr(paths)
     tickets = []
-    for path in paths:
+    for path, name in zip(paths, names):
         items = ocr.get(path)
-        name = os.path.basename(path)
         if isinstance(items, dict):  # {"error": ...}
             tickets.append(Ticket(name=name, path=path, errors=[items.get("error", "OCR error")]))
             continue

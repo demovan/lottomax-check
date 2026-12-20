@@ -5,6 +5,13 @@ render(results, tickets=None) -> str
     Builds a self-contained HTML page (no internet needed). `results` is one
     models.DrawResult or a list of them (one per draw); `tickets` is the
     optional list of models.TicketSummary from the --images option.
+
+render_content(results, tickets=None) -> str
+    The same results without the page around them (what goes inside <main>),
+    for pages that add their own parts, like the web version's upload form.
+page(body, title=..., extra_css="", extra_head="") -> str
+    The page shell (doctype, <head>, CSS, <main>) around `body`.
+render() is page(render_content(...)).
 """
 
 from html import escape
@@ -283,6 +290,11 @@ def tickets_block(tickets):
 
 
 def render(results, tickets=None):
+    return page(render_content(results, tickets))
+
+
+def render_content(results, tickets=None):
+    """Everything inside <main>: overall summary, tickets table, legend, draws, footer."""
     results = results if isinstance(results, list) else [results]
     multi = len(results) > 1
     blocks = "".join(render_draw(r, multi) for r in results)
@@ -312,16 +324,7 @@ def render(results, tickets=None):
               if first and first.source_file else "")
     checked_at = first.checked_at if first else ""
 
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lotto Max Results</title>
-<style>{CSS}</style>
-</head>
-<body>
-<main>
+    return f"""
   {overall}
   {tickets_block(tickets) if tickets else ''}
   <div class="legend">
@@ -335,7 +338,22 @@ def render(results, tickets=None):
     {source}
     <div>Checked {escape(checked_at)} · results from <a href="{SOURCE_PAGE}">PlayNow</a>.
     Always confirm with the official results.</div>
-  </footer>
+  </footer>"""
+
+
+def page(body, title="Lotto Max Results", extra_css="", extra_head=""):
+    """The standalone page around `body`. `title` is escaped; `extra_css` and
+    `extra_head` (e.g. a <script>) are inserted as given."""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<style>{CSS}{extra_css}</style>{extra_head}
+</head>
+<body>
+<main>{body}
 </main>
 </body>
 </html>

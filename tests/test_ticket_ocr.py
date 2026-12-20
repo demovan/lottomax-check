@@ -85,6 +85,49 @@ class ReadTicketsTest(unittest.TestCase):
                                      errors=["OCR failed: broken file"]))
 
 
+class ReadTicketsNamesTest(unittest.TestCase):
+    def setUp(self):
+        self.ocr = {"/tmp/upload-1": load_json("ocr_items.json"),
+                    "/tmp/upload-2": {"error": "OCR failed: broken file"}}
+        p = mock.patch.object(ticket_ocr, "run_ocr", lambda paths: self.ocr)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_display_names(self):
+        good, bad = ticket_ocr.read_tickets(list(self.ocr), names=["IMG_0001.PNG", "image.jpeg"])
+        self.assertEqual((good.name, good.path), ("IMG_0001.PNG", "/tmp/upload-1"))
+        self.assertEqual((bad.name, bad.path), ("image.jpeg", "/tmp/upload-2"))
+
+    def test_names_must_match_paths(self):
+        with self.assertRaises(ValueError):
+            ticket_ocr.read_tickets(list(self.ocr), names=["only-one.png"])
+
+
+class OcrLockTest(unittest.TestCase):
+    def test_one_image_at_a_time(self):
+        """Several threads calling run_ocr never run _ocr_image at the same time."""
+        import threading
+        import time
+        running, peak, guard = [0], [0], threading.Lock()
+
+        def slow_ocr(path):
+            with guard:
+                running[0] += 1
+                peak[0] = max(peak[0], running[0])
+            time.sleep(0.01)
+            with guard:
+                running[0] -= 1
+            return []
+        with mock.patch.object(ticket_ocr, "_ocr_image", slow_ocr):
+            threads = [threading.Thread(target=ticket_ocr.run_ocr, args=([f"/x/{i}.png"] * 3,))
+                       for i in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(peak[0], 1)
+
+
 class FindTicketImagesTest(unittest.TestCase):
     def test_sorted_numerically_and_filtered(self):
         with tempfile.TemporaryDirectory() as d:

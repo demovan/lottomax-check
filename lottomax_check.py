@@ -300,10 +300,14 @@ def now_text():
 # --------------------------------------------------------------------------- #
 # --images: ticket screenshots
 # --------------------------------------------------------------------------- #
-def check_images(paths, date_override):
-    """OCR the ticket images and check each ticket against its own draw.
+def check_images(paths, date_override, names=None):
+    """OCR the ticket images and check each ticket against its own draw. `names` are the
+    ticket names shown in reports (default: file names); they must be unique, because
+    per-ticket totals are matched by name.
     Returns (tickets in image order, TicketGroups in draw-date order)."""
-    tickets = ticket_ocr.read_tickets(paths)
+    if names is not None and len(set(names)) != len(names):
+        raise ValueError("check_images: ticket names must be unique")
+    tickets = ticket_ocr.read_tickets(paths, names=names)
 
     latest = None
     by_date = {}

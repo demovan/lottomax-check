@@ -28,7 +28,7 @@ UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 TIMESTAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
 
 
-def fake_tickets(paths):
+def fake_tickets(paths, names=None):
     """Three tickets standing in for OCR results:
     01 - the real example screenshot (draw Dec 8: not in the fixtures -> "no draw found")
     02 - draw Dec 18 with winning lines and an Extra; the app's amount differs from ours

@@ -140,6 +140,22 @@ class IncompleteTicketTest(unittest.TestCase):
         self.assertIn('<span class="badge warn">incomplete · numbers not read</span>', page)
 
 
+class PageShellTest(unittest.TestCase):
+    def test_render_is_page_around_content(self):
+        r = lc.build_results(load_draw(), [Selection([3, 5, 8, 1, 2, 4, 6])], [])
+        content = html_report.render_content(r)
+        self.assertEqual(html_report.render(r), html_report.page(content))
+        self.assertNotIn("<html", content)
+        self.assertNotIn("<main>", content)
+
+    def test_page_parts(self):
+        doc = html_report.page("<p>body</p>", title="A & B", extra_css=".x{}",
+                               extra_head="<script>1</script>")
+        self.assertIn("<title>A &amp; B</title>", doc)
+        self.assertIn(".x{}</style><script>1</script>\n</head>", doc)
+        self.assertIn("<main><p>body</p>\n</main>", doc)
+
+
 class EmptySectionWordingTest(unittest.TestCase):
     def test_file_vs_tickets(self):
         draw = load_draw()

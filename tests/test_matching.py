@@ -149,6 +149,12 @@ class ExtraResultTest(unittest.TestCase):
         self.check({}, [1, 2, 3, 4], set(), 0)
 
 
+class CheckImagesNamesTest(unittest.TestCase):
+    def test_duplicate_names_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unique"):
+            lc.check_images(["/a/1.png", "/b/2.png"], None, names=["image.jpeg", "image.jpeg"])
+
+
 class BuildResultsTest(unittest.TestCase):
     def test_totals_and_labels(self):
         r = lc.build_results(load_draw(),
