@@ -6,7 +6,7 @@ Windows, macOS and Linux. Its models ship inside the pip package, so no extra
 download or separate OCR program is needed.
 
     find_ticket_images(folder)   -> sorted list of LottoMax-NN.jpeg paths
-    read_tickets(paths)          -> list of ticket dicts (see parse_ticket)
+    read_tickets(paths)          -> list of models.Ticket
 """
 
 import datetime as dt
@@ -14,11 +14,16 @@ import os
 import re
 import warnings
 
+from models import Ticket
+
 IMAGE_RE = re.compile(r"^lottomax-(\d+)\.jpe?g$", re.IGNORECASE)
 DATE_RE = re.compile(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})",
                      re.IGNORECASE)
 MONEY_RE = re.compile(r"^\$\s?([\d,]+\.\d{2})$")
-ROW_TOLERANCE = 0.012  # rows are ~0.045 apart (normalized image height)
+# Layout distances, as fractions of the image height (y grows downwards).
+ROW_TOLERANCE = 0.012       # number rows are ~0.045 apart
+WON_AMOUNT_MAX_GAP = 0.12   # the "$x.xx" amount sits at most this far below "has won"
+WAGER_ID_ROW_GAP = 0.02     # the wager id sits on the same row as its "Wager ID" label
 
 
 class OCRError(Exception):
@@ -127,10 +132,8 @@ def _find(items, pattern):
 
 
 def parse_ticket(items):
-    """Return dict: draw_date (date|None), main_rows, extra_rows, app_won (float|None),
-    wager_id, errors."""
-    t = {"draw_date": None, "main_rows": [], "extra_rows": [], "app_won": None,
-         "wager_id": None, "errors": []}
+    """Return a Ticket with the OCR fields filled in (name and path left empty)."""
+    t = Ticket()
     center = lambda it: it["y"] + it["h"] / 2  # noqa: E731
 
     # ---- draw date ----
@@ -143,7 +146,7 @@ def parse_ticket(items):
     if candidates:
         m = DATE_RE.search(candidates[0]["text"])
         try:
-            t["draw_date"] = dt.datetime.strptime(
+            t.draw_date = dt.datetime.strptime(
                 f"{m.group(1)[:3].title()} {m.group(2)} {m.group(3)}", "%b %d %Y").date()
         except ValueError:
             pass
@@ -153,23 +156,23 @@ def parse_ticket(items):
     if won_label:
         wy = center(won_label[0])
         amounts = [it for it in items if MONEY_RE.match(it["text"].strip())
-                   and 0 < center(it) - wy < 0.12]
+                   and 0 < center(it) - wy < WON_AMOUNT_MAX_GAP]
         if amounts:
-            t["app_won"] = float(MONEY_RE.match(amounts[0]["text"].strip()).group(1).replace(",", ""))
+            t.app_won = float(MONEY_RE.match(amounts[0]["text"].strip()).group(1).replace(",", ""))
 
     # ---- wager id ----
     wager = _find(items, r"wager\s*id")
     if wager:
         wy = center(wager[0])
         ids = [it for it in items if re.fullmatch(r"\d{8,}", it["text"].strip())
-               and abs(center(it) - wy) < 0.02]
+               and abs(center(it) - wy) < WAGER_ID_ROW_GAP]
         if ids:
-            t["wager_id"] = ids[0]["text"].strip()
+            t.wager_id = ids[0]["text"].strip()
 
     # ---- numbers ----
     your = _find(items, r"your\s*numbers")
     if not your:
-        t["errors"].append("could not find 'Your Numbers' on the image")
+        t.errors.append("could not find 'Your Numbers' on the image")
         return t
     top = center(your[0])
     details = _find(items, r"ticket\s*details")
@@ -178,13 +181,12 @@ def parse_ticket(items):
     extra_y = center(extra_label[0]) if extra_label else None
 
     main_bottom = extra_y - ROW_TOLERANCE if extra_y else bottom
-    for row in _group_rows(_number_tokens(items, top, main_bottom)):
-        t["main_rows"].append(row)
+    t.main_rows = _group_rows(_number_tokens(items, top, main_bottom))
     if extra_y:
-        for row in _group_rows(_number_tokens(items, extra_y - ROW_TOLERANCE, extra_y + ROW_TOLERANCE)):
-            t["extra_rows"].append(row)
-    if not t["main_rows"] and not t["extra_rows"]:
-        t["errors"].append("no numbers found under 'Your Numbers'")
+        t.extra_rows = _group_rows(_number_tokens(items, extra_y - ROW_TOLERANCE,
+                                                  extra_y + ROW_TOLERANCE))
+    if not t.main_rows and not t.extra_rows:
+        t.errors.append("no numbers found under 'Your Numbers'")
     return t
 
 
@@ -195,11 +197,9 @@ def read_tickets(paths):
         items = ocr.get(path)
         name = os.path.basename(path)
         if isinstance(items, dict):  # {"error": ...}
-            tickets.append({"name": name, "path": path, "draw_date": None, "main_rows": [],
-                            "extra_rows": [], "app_won": None, "wager_id": None,
-                            "errors": [items.get("error", "OCR error")]})
+            tickets.append(Ticket(name=name, path=path, errors=[items.get("error", "OCR error")]))
             continue
         t = parse_ticket(items or [])
-        t.update(name=name, path=path)
+        t.name, t.path = name, path
         tickets.append(t)
     return tickets

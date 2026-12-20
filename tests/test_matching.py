@@ -3,15 +3,16 @@
 import unittest
 
 import lottomax_check as lc
+from models import EXTRA, MAIN, ExtraResult
 from tests.helpers import fixture_path, load_draw
 
 
 class ParseNumbersTest(unittest.TestCase):
     def main(self, text):
-        return lc.parse_numbers(text, lc.MAIN_COUNT, lc.MAIN_MIN, lc.MAIN_MAX, False)
+        return lc.parse_numbers(text, MAIN)
 
     def extra(self, text):
-        return lc.parse_numbers(text, lc.EXTRA_COUNT, lc.EXTRA_MIN, lc.EXTRA_MAX, True)
+        return lc.parse_numbers(text, EXTRA)
 
     def test_separators(self):
         expected = [3, 11, 19, 24, 32, 40, 47]
@@ -80,8 +81,9 @@ class MainResultTest(unittest.TestCase):
         self.draw = load_draw()  # 03-05-08-15-31-33-35, bonus 47
 
     def check(self, mine, hits, has_bonus, category, amount):
-        h, b, c, a = lc.main_result(self.draw, mine)
-        self.assertEqual((len(h), b, c, a), (hits, has_bonus, category, amount))
+        r = lc.main_result(self.draw, mine)
+        self.assertEqual((len(r.hits), r.has_bonus, r.category, r.amount),
+                         (hits, has_bonus, category, amount))
 
     def test_prize_categories(self):
         self.check([3, 5, 8, 15, 31, 33, 35], 7, False, "7/7", 75000000.0)
@@ -107,53 +109,55 @@ class BonusResultsTest(unittest.TestCase):
 
     def test_maxmillions_win(self):
         mm, _ = lc.bonus_results(self.draw, [48, 44, 41, 32, 31, 21, 2])
-        name, sets, best_i, best_hits, winners, per_set = mm
-        self.assertEqual(name, "MAXMILLIONS")
-        self.assertEqual(len(sets), 12)
-        self.assertEqual(best_i, 1)
-        self.assertEqual(len(best_hits), 7)
-        self.assertEqual(winners, {1: 500000.0})
-        self.assertEqual(len(per_set), 12)
+        self.assertEqual(mm.name, "MAXMILLIONS")
+        self.assertEqual(len(mm.sets), 12)
+        self.assertEqual(mm.best_index, 1)
+        self.assertEqual(len(mm.best_hits), 7)
+        self.assertEqual(mm.winners, {1: 500000.0})
+        self.assertEqual(len(mm.hits_per_set), 12)
 
     def test_maxplus_win_uses_maxplus_prize(self):
         _, mp = lc.bonus_results(self.draw, [1, 2, 10, 15, 36, 40, 45])
-        self.assertEqual(mp[0], "MAXPLUS")
-        self.assertEqual(mp[4], {1: 50000.0})
+        self.assertEqual(mp.name, "MAXPLUS")
+        self.assertEqual(mp.winners, {1: 50000.0})
 
     def test_no_win_reports_best(self):
         mm, mp = lc.bonus_results(self.draw, [2, 21, 31, 32, 41, 44, 1])
-        self.assertEqual(mm[4], {})
-        self.assertEqual((mm[2], len(mm[3])), (1, 6))
-        self.assertEqual(mp[4], {})
+        self.assertEqual(mm.winners, {})
+        self.assertEqual((mm.best_index, len(mm.best_hits)), (1, 6))
+        self.assertEqual(mp.winners, {})
 
 
 class ExtraResultTest(unittest.TestCase):
     def setUp(self):
         self.draw = load_draw()  # EXTRA 11-22-60-74
 
+    def check(self, draw, mine, hits, amount):
+        self.assertEqual(lc.extra_result(draw, mine), ExtraResult(hits, amount))
+
     def test_any_order(self):
-        self.assertEqual(lc.extra_result(self.draw, [74, 60, 22, 11]), ({11, 22, 60, 74}, 500000.0))
-        self.assertEqual(lc.extra_result(self.draw, [74, 60, 1, 2]), ({60, 74}, 10.0))
+        self.check(self.draw, [74, 60, 22, 11], {11, 22, 60, 74}, 500000.0)
+        self.check(self.draw, [74, 60, 1, 2], {60, 74}, 10.0)
 
     def test_no_match(self):
-        self.assertEqual(lc.extra_result(self.draw, [1, 2, 3, 4]), (set(), 0))
+        self.check(self.draw, [1, 2, 3, 4], set(), 0)
 
     def test_repeated_number_counts_once(self):
-        self.assertEqual(lc.extra_result(self.draw, [11, 11, 11, 11]), ({11}, 1.0))
+        self.check(self.draw, [11, 11, 11, 11], {11}, 1.0)
 
     def test_no_extra_numbers(self):
-        self.assertEqual(lc.extra_result({}, [1, 2, 3, 4]), (set(), 0))
+        self.check({}, [1, 2, 3, 4], set(), 0)
 
 
 class BuildResultsTest(unittest.TestCase):
     def test_totals_and_labels(self):
         r = lc.build_results(load_draw(), [[2, 21, 31, 32, 41, 44, 48], [3, 5, 8, 1, 2, 4, 6]],
                              [[74, 60, 1, 2]], main_labels=["a", "b"], extra_labels=["c"])
-        self.assertEqual([l["total"] for l in r["main"]], [500000.0, 6.0])
-        self.assertEqual([l["label"] for l in r["main"]], ["a", "b"])
-        self.assertEqual(r["extra"][0]["total"], 10.0)
-        self.assertEqual((r["draw_no"], r["draw_date"]), (1297, "Dec 18, 2026"))
-        self.assertEqual((len(r["mm_sets"]), len(r["mp_sets"])), (12, 75))
+        self.assertEqual([line.total for line in r.main], [500000.0, 6.0])
+        self.assertEqual([line.label for line in r.main], ["a", "b"])
+        self.assertEqual(r.extra[0].total, 10.0)
+        self.assertEqual((r.draw_no, r.draw_date), (1297, "Dec 18, 2026"))
+        self.assertEqual((len(r.mm_sets), len(r.mp_sets)), (12, 75))
 
 
 if __name__ == "__main__":

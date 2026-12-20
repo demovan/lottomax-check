@@ -21,6 +21,7 @@ from unittest import mock
 
 import lottomax_check as lc
 import ticket_ocr
+from models import Ticket
 from tests.helpers import DRAW_DATE, GOLDEN, fake_fetch_json, fixture_path, load_json
 
 UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
@@ -33,20 +34,14 @@ def fake_tickets(paths):
     02 - draw Dec 18 with winning lines and an Extra; the app's amount differs from ours
     03 - no draw date (-> latest draw), one bad row; the app's amount matches ours
     """
-    def ticket(name, **fields):
-        t = {"name": name, "path": name, "draw_date": None, "main_rows": [], "extra_rows": [],
-             "app_won": None, "wager_id": None, "errors": []}
-        t.update(fields)
-        return t
-
     example = ticket_ocr.parse_ticket(load_json("ocr_items.json"))
-    example.update(name="LottoMax-01.jpeg", path="LottoMax-01.jpeg")
+    example.name = example.path = "LottoMax-01.jpeg"
     return [
         example,
-        ticket("LottoMax-02.jpeg", draw_date=dt.date(2026, 12, 18), wager_id="123456789012",
+        Ticket("LottoMax-02.jpeg", "LottoMax-02.jpeg", draw_date=dt.date(2026, 12, 18), wager_id="123456789012",
                main_rows=[[3, 5, 8, 15, 31, 33, 47], [2, 21, 31, 32, 41, 44, 48]],
                extra_rows=[[74, 60, 1, 2]], app_won=5.0),
-        ticket("LottoMax-03.jpeg", main_rows=[[3, 5, 8, 1, 2, 4, 6], [1, 2, 3]], app_won=6.0,
+        Ticket("LottoMax-03.jpeg", "LottoMax-03.jpeg", main_rows=[[3, 5, 8, 1, 2, 4, 6], [1, 2, 3]], app_won=6.0,
                errors=["sample OCR warning"]),
     ]
 

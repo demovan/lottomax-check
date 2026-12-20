@@ -37,7 +37,9 @@ UPDATE_GOLDEN=1 python3 -m unittest tests.test_golden # regenerate golden files,
 
 ## Architecture
 
-There are three modules. `lottomax_check.py` is the entry point and imports the other two.
+There are four modules. `lottomax_check.py` is the entry point and imports the other three.
+
+- **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult`, `Ticket` and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`.
 
 - **`lottomax_check.py`**: fetching, parsing, matching and the CLI.
   - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response exits with a hint to update `API_URL`.
@@ -47,9 +49,9 @@ There are three modules. `lottomax_check.py` is the entry point and imports the 
   - `bonusDraws` holds the MAXMILLIONS sets first, then the MAXPLUS sets. `split_bonus_draws` divides them using the highest `seqNbr` of prize division 15 (MAXMILLIONS) in `gameBreakdown`. Division 16 is MAXPLUS.
   - Prize amounts are looked up by matching the description strings in `MAIN_PRIZES` (`"6/7+Bonus"` and so on) against `gameBreakdown`. EXTRA matches in any order (`"n/4"` in `extraBreakdown`). This rule was confirmed against a real ticket.
   - `out = Report()` is a global that prints and also records every line, so `.txt` output is the console transcript.
-  - `build_results()` produces the results dict that is the contract with `html_report.render()`.
-- **`ticket_ocr.py`**: reads `LottoMax-NN.jpeg` screenshots of the PlayNow app's "My Tickets" screen with RapidOCR. RapidOCR is imported lazily, so the other modes work without it. Parsing is layout-based. It finds anchor labels ("Draw Date", "Your Numbers", "Extra", "Ticket Details", "has won", "Wager ID") and groups number tokens into rows by normalized y position (`ROW_TOLERANCE`). It returns raw rows, and `check_images` validates them with `parse_numbers`.
-- **`html_report.py`**: `render(results, tickets=None)` takes one results dict or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
+  - `build_results()` produces the `DrawResult` that is the contract with `html_report.render()`.
+- **`ticket_ocr.py`**: reads `LottoMax-NN.jpeg` screenshots of the PlayNow app's "My Tickets" screen with RapidOCR. RapidOCR is imported lazily, so the other modes work without it. Parsing is layout-based. It finds anchor labels ("Draw Date", "Your Numbers", "Extra", "Ticket Details", "has won", "Wager ID") and groups number tokens into rows by normalized y position (`ROW_TOLERANCE`). It returns `Ticket` objects with raw rows. `check_images` validates the rows with `parse_numbers` and fills in `Ticket.main`, `.extra`, `.notes` and `.date_source`. The other layout distances (`WON_AMOUNT_MAX_GAP`, `WAGER_ID_ROW_GAP`) are named constants.
+- **`html_report.py`**: `render(results, tickets=None)` takes one `DrawResult` or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
 
 `--images` flow: OCR each ticket, then pick its draw date (`--date`, else the date on the ticket, else the latest draw). Tickets are grouped by draw date and each group is checked against its own draw. Line labels look like `"LottoMax-01 · line 2"`. Per-ticket totals are recovered by splitting the label on `" · "`, then compared with the app's "has won" amount, and differences are flagged.
 

@@ -4,8 +4,10 @@ import datetime as dt
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import ticket_ocr
+from models import Ticket
 from tests.helpers import load_json
 
 
@@ -18,17 +20,17 @@ class ParseExampleScreenshotTest(unittest.TestCase):
 
     def test_example(self):
         t = ticket_ocr.parse_ticket(load_json("ocr_items.json"))
-        self.assertEqual(t["draw_date"], dt.date(2026, 12, 8))  # not the "Purchased" date
-        self.assertEqual(t["main_rows"], [
+        self.assertEqual(t.draw_date, dt.date(2026, 12, 8))  # not the "Purchased" date
+        self.assertEqual(t.main_rows, [
             [4, 9, 12, 28, 40, 43, 52],
             [3, 13, 15, 26, 31, 34, 41],
             [3, 10, 14, 21, 26, 37, 49],
             [5, 6, 13, 29, 31, 49, 50],
         ])
-        self.assertEqual(t["extra_rows"], [])
-        self.assertIsNone(t["app_won"])
-        self.assertIsNone(t["wager_id"])
-        self.assertEqual(t["errors"], [])
+        self.assertEqual(t.extra_rows, [])
+        self.assertIsNone(t.app_won)
+        self.assertIsNone(t.wager_id)
+        self.assertEqual(t.errors, [])
 
 
 class ParseSyntheticTicketTest(unittest.TestCase):
@@ -54,21 +56,33 @@ class ParseSyntheticTicketTest(unittest.TestCase):
 
     def test_fields(self):
         t = ticket_ocr.parse_ticket(self.items())
-        self.assertEqual(t["draw_date"], dt.date(2026, 12, 18))
-        self.assertEqual(t["main_rows"], [[3, 5, 8, 15, 31, 33, 35], [2, 21, 31, 32, 41, 44, 48]])
-        self.assertEqual(t["extra_rows"], [[11, 22, 60, 74]])
-        self.assertEqual(t["app_won"], 1234.50)
-        self.assertEqual(t["wager_id"], "123456789012")
-        self.assertEqual(t["errors"], [])
+        self.assertEqual(t.draw_date, dt.date(2026, 12, 18))
+        self.assertEqual(t.main_rows, [[3, 5, 8, 15, 31, 33, 35], [2, 21, 31, 32, 41, 44, 48]])
+        self.assertEqual(t.extra_rows, [[11, 22, 60, 74]])
+        self.assertEqual(t.app_won, 1234.50)
+        self.assertEqual(t.wager_id, "123456789012")
+        self.assertEqual(t.errors, [])
 
     def test_missing_your_numbers(self):
         t = ticket_ocr.parse_ticket([i for i in self.items() if i["text"] != "Your Numbers"])
-        self.assertEqual(t["errors"], ["could not find 'Your Numbers' on the image"])
-        self.assertEqual(t["main_rows"], [])
+        self.assertEqual(t.errors, ["could not find 'Your Numbers' on the image"])
+        self.assertEqual(t.main_rows, [])
 
     def test_no_numbers(self):
         t = ticket_ocr.parse_ticket([item("Your Numbers", 0.05, 0.2)])
-        self.assertEqual(t["errors"], ["no numbers found under 'Your Numbers'"])
+        self.assertEqual(t.errors, ["no numbers found under 'Your Numbers'"])
+
+
+class ReadTicketsTest(unittest.TestCase):
+    def test_names_paths_and_ocr_errors(self):
+        ocr = {"/x/LottoMax-01.jpeg": load_json("ocr_items.json"),
+               "/x/LottoMax-02.jpeg": {"error": "OCR failed: broken file"}}
+        with mock.patch.object(ticket_ocr, "run_ocr", lambda paths: ocr):
+            good, bad = ticket_ocr.read_tickets(list(ocr))
+        self.assertEqual((good.name, good.path), ("LottoMax-01.jpeg", "/x/LottoMax-01.jpeg"))
+        self.assertEqual(len(good.main_rows), 4)
+        self.assertEqual(bad, Ticket(name="LottoMax-02.jpeg", path="/x/LottoMax-02.jpeg",
+                                     errors=["OCR failed: broken file"]))
 
 
 class FindTicketImagesTest(unittest.TestCase):

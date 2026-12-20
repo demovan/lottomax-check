@@ -3,17 +3,15 @@ HTML results page for lottomax_check.py.
 
 render(results, tickets=None) -> str
     Builds a self-contained HTML page (no internet needed). `results` is one
-    dict from lottomax_check.build_results() or a list of them (one per draw);
-    `tickets` is the optional ticket overview from the --images option.
+    models.DrawResult or a list of them (one per draw); `tickets` is the
+    optional list of models.TicketSummary from the --images option.
 """
 
 from html import escape
 
+from models import is_free_play, money
+
 SOURCE_PAGE = "https://www.playnow.com/lottery/lotto-max-winning-numbers/"
-
-
-def money(x):
-    return f"${x:,.2f}" if x else "-"
 
 
 # --------------------------------------------------------------------------- #
@@ -60,44 +58,44 @@ def stat(label, value, sub="", kind=""):
 # Sections
 # --------------------------------------------------------------------------- #
 def main_card(k, line, bonus_nbr):
-    nums = line["numbers"]
-    hits, has_bonus = line["hits"], line["has_bonus"]
-    category, amount = line["category"], line["amount"]
-    bonus_wins = [(b["name"], i, amt) for b in line["bonus"] for i, amt in b["winners"].items()]
+    nums, r = line.numbers, line.result
+    hits, has_bonus = r.hits, r.has_bonus
+    category, amount = r.category, r.amount
+    bonus_wins = [(b.name, i, amt) for b in line.bonus for i, amt in b.winners.items()]
     is_winner = bool(category or bonus_wins)
 
     result_txt = f"{len(hits)}/7" + (" + Bonus" if has_bonus else "")
     if category:
-        free = " · Free Play" if category == "3/7" else ""
+        free = " · Free Play" if is_free_play(category) else ""
         main_status = badge(f"WINNER {category} · {money(amount)}{free}", "win")
     else:
         main_status = badge("no prize", "muted")
 
     rows = []
-    for b in line["bonus"]:
-        name, sets = b["name"], b["sets"]
+    for b in line.bonus:
+        name, sets = b.name, b.sets
         if not sets:
             continue  # e.g. no MAXMILLIONS this draw (count shown in section header)
-        if b["winners"]:
-            i = next(iter(b["winners"]))
+        if b.winners:
+            i = next(iter(b.winners))
             body = (f'<span class="set-no">set {i}</span>'
                     f'{balls(sets[i - 1], sets[i - 1], size="sm")}')
-            status = badge("WINNER 7/7 · " + " + ".join(money(a) for a in b["winners"].values()), "win")
-        elif not b["best_hits"]:
+            status = badge("WINNER 7/7 · " + " + ".join(money(a) for a in b.winners.values()), "win")
+        elif not b.best_hits:
             body = f'<span class="dim">no matches in {len(sets)} sets</span>'
             status = badge("0/7", "muted")
         else:
-            i = b["best_index"]
+            i = b.best_index
             body = (f'<span class="set-no">best · set {i}</span>'
-                    f'{balls(sets[i - 1], b["best_hits"], size="sm")}')
-            status = badge(f'{len(b["best_hits"])}/7 · no prize', "muted")
+                    f'{balls(sets[i - 1], b.best_hits, size="sm")}')
+            status = badge(f'{len(b.best_hits)}/7 · no prize', "muted")
         rows.append(
             f'<div class="sub-row"><div class="sub-name {name.lower()}">{name}'
             f'<small>{len(sets)} sets</small></div>'
             f'<div class="sub-body">{body}</div><div class="sub-status">{status}</div></div>')
 
     tag = '<span class="win-tag">★ WINNER</span>' if is_winner else ""
-    label = f'<div class="line-label">{escape(line["label"])}</div>' if line.get("label") else ""
+    label = f'<div class="line-label">{escape(line.label)}</div>' if line.label else ""
     return f"""
     <article class="card{' winner' if is_winner else ''}">
       {label}
@@ -119,10 +117,10 @@ def main_card(k, line, bonus_nbr):
 
 
 def extra_card(k, line):
-    nums, hits = line["numbers"], line["hits"]
+    nums, hits = line.numbers, line.result.hits
     n = len(hits)
-    status = badge(f"WINNER {n}/4 · {money(line['amount'])}", "win") if n else badge("no prize", "muted")
-    label = f'<div class="line-label">{escape(line["label"])}</div>' if line.get("label") else ""
+    status = badge(f"WINNER {n}/4 · {money(line.result.amount)}", "win") if n else badge("no prize", "muted")
+    label = f'<div class="line-label">{escape(line.label)}</div>' if line.label else ""
     return f"""
     <article class="card{' winner' if n else ''}">
       {label}
@@ -157,20 +155,20 @@ def all_sets_block(name, sets, my_numbers):
 # --------------------------------------------------------------------------- #
 def summarize(r):
     wins, total = 0, 0.0
-    for l in r["main"]:
-        wins += bool(l["category"]) + sum(len(b["winners"]) for b in l["bonus"])
-        total += l["total"]
-    for l in r["extra"]:
-        wins += bool(l["hits"])
-        total += l["total"]
-    best_main = max((len(l["hits"]) for l in r["main"]), default=0)
+    for line in r.main:
+        wins += bool(line.result.category) + sum(len(b.winners) for b in line.bonus)
+        total += line.total
+    for line in r.extra:
+        wins += bool(line.result.hits)
+        total += line.total
+    best_main = max((len(line.result.hits) for line in r.main), default=0)
     return wins, total, best_main
 
 
 def render_draw(r, multi=False):
     """Hero + LottoMax + Extra sections for one draw."""
-    main_lines, extra_lines = r["main"], r["extra"]
-    bonus_nbr = r["bonus"]
+    main_lines, extra_lines = r.main, r.extra
+    bonus_nbr = r.bonus
     wins, total, best_main = summarize(r)
     checked = len(main_lines) + len(extra_lines)
 
@@ -182,30 +180,30 @@ def render_draw(r, multi=False):
 
     # ---- sections ----
     sections = []
-    if r["show_main"]:
+    if r.show_main:
         cards = "".join(main_card(k, l, bonus_nbr) for k, l in enumerate(main_lines, 1)) \
             or '<p class="dim empty">No LottoMax numbers in the file.</p>'
-        mine_all = {n for l in main_lines for n in l["numbers"]}
+        mine_all = {n for line in main_lines for n in line.numbers}
         sections.append(f"""
       <section>
         <div class="section-head">
           <h2><span class="num">1</span> LottoMax</h2>
           <div class="draw-line">
             <span class="label">Winning numbers</span>
-            <div class="balls">{''.join(ball(n, 'win') for n in r['winning'])}
+            <div class="balls">{''.join(ball(n, 'win') for n in r.winning)}
               <span class="plus">+</span>{ball(bonus_nbr, 'win-bonus')}</div>
           </div>
-          <div class="meta">{len(r['mm_sets'])} MAXMILLIONS · {len(r['mp_sets'])} MAXPLUS sets
+          <div class="meta">{len(r.mm_sets)} MAXMILLIONS · {len(r.mp_sets)} MAXPLUS sets
             · only a 7/7 match wins MAXMILLIONS / MAXPLUS</div>
         </div>
         {cards}
-        {all_sets_block('MAXMILLIONS', r['mm_sets'], mine_all)}
-        {all_sets_block('MAXPLUS', r['mp_sets'], mine_all)}
+        {all_sets_block('MAXMILLIONS', r.mm_sets, mine_all)}
+        {all_sets_block('MAXPLUS', r.mp_sets, mine_all)}
       </section>""")
 
-    if r["show_extra"]:
-        if r["extra_winning"]:
-            win_slots = "".join(ball(x, "win-extra") for x in r["extra_winning"])
+    if r.show_extra:
+        if r.extra_winning:
+            win_slots = "".join(ball(x, "win-extra") for x in r.extra_winning)
             cards = "".join(extra_card(k, l) for k, l in enumerate(extra_lines, 1)) \
                 or '<p class="dim empty">No Extra numbers in the file.</p>'
         else:
@@ -224,17 +222,17 @@ def render_draw(r, multi=False):
       </section>""")
 
     warnings = ""
-    if r["errors"]:
-        items = "".join(f"<li>{escape(e)}</li>" for e in r["errors"])
+    if r.errors:
+        items = "".join(f"<li>{escape(e)}</li>" for e in r.errors)
         warnings = f'<div class="warn"><strong>Skipped lines</strong><ul>{items}</ul></div>'
-    if r.get("notes"):
-        items = "".join(f"<li>{escape(e)}</li>" for e in r["notes"])
+    if r.notes:
+        items = "".join(f"<li>{escape(e)}</li>" for e in r.notes)
         warnings += f'<div class="warn"><strong>Notes</strong><ul>{items}</ul></div>'
 
     return f"""
 <div class="draw-block{' multi' if multi else ''}">
   <header class="hero {hero_kind}">
-    <div class="eyebrow">LOTTO MAX · Draw #{r['draw_no']} · {escape(r['draw_date'])}</div>
+    <div class="eyebrow">LOTTO MAX · Draw #{r.draw_no} · {escape(r.draw_date)}</div>
     <h1>{headline}</h1>
     <p>{subline}</p>
     <div class="stats">
@@ -252,20 +250,20 @@ def render_draw(r, multi=False):
 def tickets_block(tickets):
     rows = []
     for t in tickets:
-        app = money(t["app_won"]) if t["app_won"] is not None else '<span class="dim">-</span>'
-        ours = money(t["total"]) if t["total"] else ("$0" if t["total"] == 0 else "?")
-        if t["mismatch"]:
+        app = money(t.app_won) if t.app_won is not None else '<span class="dim">-</span>'
+        ours = money(t.total) if t.total else ("$0" if t.total == 0 else "?")
+        if t.mismatch:
             check = badge("differs from app", "bad")
-        elif t["app_won"] is not None:
+        elif t.app_won is not None:
             check = badge("matches app", "ok")
         else:
             check = ""
         src = {"ticket": "", "--date": " (--date)", "latest": " (latest draw - no date on image)"}
         rows.append(
-            f'<tr class="{"win-row" if t["total"] else ""}"><td><strong>{escape(t["name"])}</strong>'
-            f'<div class="dim small">{escape(t["wager_id"] or "")}</div></td>'
-            f'<td>{escape(t["draw"])}<div class="dim small">{src.get(t["date_source"], "")}</div></td>'
-            f'<td class="r">{t["lines"]}</td><td class="r">{t["extras"]}</td>'
+            f'<tr class="{"win-row" if t.total else ""}"><td><strong>{escape(t.name)}</strong>'
+            f'<div class="dim small">{escape(t.wager_id or "")}</div></td>'
+            f'<td>{escape(t.draw)}<div class="dim small">{src.get(t.date_source, "")}</div></td>'
+            f'<td class="r">{t.lines}</td><td class="r">{t.extras}</td>'
             f'<td class="r">{app}</td><td class="r"><strong>{ours}</strong></td><td>{check}</td></tr>')
     return f"""
   <section class="tickets">
@@ -291,7 +289,7 @@ def render(results, tickets=None):
     if multi:
         wins = sum(summarize(r)[0] for r in results)
         total = sum(summarize(r)[1] for r in results)
-        lines = sum(len(r["main"]) + len(r["extra"]) for r in results)
+        lines = sum(len(r.main) + len(r.extra) for r in results)
         kind = "hero-win" if wins else ""
         overall = f"""
   <header class="hero overall {kind}">
@@ -301,14 +299,14 @@ def render(results, tickets=None):
       {stat('Lines checked', lines)}
       {stat('Winning selections', wins, '', 'good' if wins else '')}
       {stat('Prizes', money(total) if total else '$0', '', 'good' if total else '')}
-      {stat('Draws', len(results), ', '.join(escape(r['draw_date']) for r in results))}
+      {stat('Draws', len(results), ', '.join(escape(r.draw_date) for r in results))}
     </div>
   </header>"""
 
-    first = results[0] if results else {}
-    source = (f'<div>Numbers file: <code>{escape(first["source_file"])}</code></div>'
-              if first.get("source_file") else "")
-    checked_at = first.get("checked_at", "")
+    first = results[0] if results else None
+    source = (f'<div>Numbers file: <code>{escape(first.source_file)}</code></div>'
+              if first and first.source_file else "")
+    checked_at = first.checked_at if first else ""
 
     return f"""<!doctype html>
 <html lang="en">
