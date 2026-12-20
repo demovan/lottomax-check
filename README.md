@@ -16,6 +16,10 @@ There are three ways to use it:
 - **Ticket screenshots from the PlayNow app**, read with OCR: `lottomax_check.py --images`
 - **A web page** where you choose screenshots in the browser, also from your phone: `lottomax_web.py` (see [Web version](#web-version))
 
+## How it works
+
+<img src="lottomax-check-diagram.png" alt="Architecture diagram: the command line and the web page feed ticket checking, which uses the PlayNow draw results and produces text and HTML reports" width="600">
+
 ## Install
 
 You need Python 3.8+. Checking numbers from the command line or from a file uses only the Python standard library: there is nothing to install.
@@ -111,10 +115,6 @@ Start the server with `--lan`. It prints a second address, such as `http://192.1
 - `--lan` has **no password**: anyone on the same network can use the page while it runs. Don't use it on public Wi-Fi, and stop the server with Ctrl+C when you're done.
 - Your computer's firewall may ask whether to allow incoming connections the first time.
 - iPhone HEIC photos can't be read; screenshots are PNG, so they work.
-
-### Architecture diagram
-
-<img src="lottomax-check-diagram.png" alt="Architecture diagram" width="600">
 
 ### Privacy
 
