@@ -294,27 +294,34 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>"""
 
 WEB_CSS = """
-.upload form{display:grid;gap:14px;margin-top:8px}
-.field{display:grid;gap:6px;font-weight:600}
-.field small{font-weight:400;opacity:.8}
-.field input{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);
-  border-radius:10px;padding:10px;max-width:100%}
-.upload button{justify-self:start;font:inherit;font-weight:700;border:0;border-radius:999px;
-  padding:10px 22px;cursor:pointer;color:var(--gold-text);
-  background:linear-gradient(135deg,var(--gold-1),var(--gold-2))}
+.upload form{display:grid;gap:16px;margin-top:6px}
+.field{display:grid;gap:6px;font-weight:600;min-width:0}
+.field small{font-weight:400;color:var(--muted)}
+.field input{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);
+  border-radius:10px;padding:10px 12px;width:100%;max-width:100%}
+.field input:focus{outline:2px solid var(--blue-200);border-color:var(--blue)}
+.field input[type=file]{border:2px dashed var(--blue-200);background:var(--blue-50);padding:14px;cursor:pointer}
+.field input[type=file]::file-selector-button{font:inherit;font-weight:600;color:var(--blue);background:#fff;
+  border:1px solid var(--blue-200);border-radius:8px;padding:6px 12px;margin-right:12px;cursor:pointer}
+.field input[type=date]{max-width:240px}
+.upload button{justify-self:start;font:inherit;font-weight:700;border:0;border-radius:10px;
+  padding:11px 24px;cursor:pointer;color:#fff;background:var(--blue)}
+.upload button:hover{background:var(--blue-dark)}
 .upload button:disabled{opacity:.6;cursor:progress}
-.busy{opacity:.9}
-.form-error{font-weight:600}
+.busy{color:var(--muted)}
+div.form-error{font-weight:600;background:var(--bad-bg);color:var(--bad);border-color:#f6c4c4;
+  border-left-color:var(--bad)}
 .ocr-card{padding:16px}
 .ocr-grid{display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:18px;align-items:start}
 .ocr-img img{width:100%;height:auto;border-radius:12px;border:1px solid var(--border);display:block}
 .ocr-facts{display:grid;gap:2px;margin-bottom:12px;font-size:14px}
 .ocr-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:6px 0;
-  border-top:1px dashed var(--border)}
+  border-top:1px solid var(--surface-2)}
 .ocr-row .sub-name{min-width:72px}
-.ocr-row.skipped .ball{border:2px solid #d97706;color:var(--warn-text);background:var(--warn-bg)}
-.ocr-errors{margin:8px 0 0;padding-left:18px;color:var(--warn-text)}
-@media (max-width:640px){.ocr-grid{grid-template-columns:1fr}.ocr-img img{max-width:240px}}
+.ocr-row.skipped .ball{border:2px solid var(--warn-border);color:var(--warn);background:var(--warn-bg)}
+.ocr-errors{margin:8px 0 0;padding-left:18px;color:var(--warn)}
+@media (max-width:640px){.ocr-grid{grid-template-columns:1fr}.ocr-img img{max-width:240px}
+  .field input[type=date]{max-width:100%}}
 """
 
 

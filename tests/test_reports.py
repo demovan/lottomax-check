@@ -89,7 +89,8 @@ class TicketOverviewTest(unittest.TestCase):
         positions = [page.index(f"<strong>{n}</strong>") for n in
                      ("LottoMax-01.jpeg", "LottoMax-02.jpeg", "LottoMax-10.jpeg")]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn('<td class="r">$0.00</td><td class="r"><strong>$0.00</strong></td>', page)
+        self.assertIn('<td class="r" data-label="App says won">$0.00</td>'
+                      '<td class="r" data-label="We found"><strong>$0.00</strong></td>', page)
 
 
 class IncompleteTicketTest(unittest.TestCase):
@@ -154,6 +155,32 @@ class PageShellTest(unittest.TestCase):
         self.assertIn("<title>A &amp; B</title>", doc)
         self.assertIn(".x{}</style><script>1</script>\n</head>", doc)
         self.assertIn("<main><p>body</p>\n</main>", doc)
+
+
+class LookTest(unittest.TestCase):
+    """The white-and-blue look: light only, flat, and a phone layout for the tickets table."""
+
+    def test_light_only_and_flat(self):
+        css = html_report.CSS
+        self.assertIn("color-scheme:light", css)
+        self.assertNotIn("prefers-color-scheme", css)
+        self.assertNotIn("gradient", css)
+        self.assertNotIn("backdrop-filter", css)
+        for old_purple in ("#7c3aed", "#6d5dfc", "#3b1d6e", "#c4b5fd"):
+            self.assertNotIn(old_purple, css)
+
+    def test_banner_styles_do_not_leak_into_badges(self):
+        # .badge.warn and the warning banner share the class "warn"; banner rules must be div-only
+        self.assertNotRegex(html_report.CSS, r"(?m)^\.warn\b")
+        self.assertIn("div.warn{", html_report.CSS)
+
+    def test_every_ticket_cell_is_labelled_for_phones(self):
+        t = ticket("LottoMax-01.jpeg", dt.date(2026, 12, 18), [[3, 5, 8, 1, 2, 4, 6]], app_won=6.0)
+        result = lc.build_results(load_draw(), [Selection(t.main[0], "", t.name)], [])
+        rows = lc.summarize_tickets([t], [TicketGroup(t.draw_date, [t], result)])
+        page = html_report.render([result], tickets=rows)
+        for label in ("Draw", "Lines", "Extra", "App says won", "We found"):
+            self.assertIn(f'data-label="{label}"', page)
 
 
 class EmptySectionWordingTest(unittest.TestCase):
