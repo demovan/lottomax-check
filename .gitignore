@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
+
+# Personal data: ticket screenshots, my numbers, generated results
+LottoMax-*.jpeg
+LottoMax-*.jpg
+!LottoMax-00-Example.jpeg
+lottomax-numbers.txt
+lottomax-*results*.html
+lottomax-results.txt
+
+# Local tool output
+.archify/

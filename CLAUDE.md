@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A command-line tool that checks LOTTO MAX (Canada) numbers against the official results published by BCLC on PlayNow, and writes a self-contained HTML (or plain-text) results page.
+
+## Commands
+
+```bash
+# Only --images needs dependencies (OCR). --mode and --file use only the stdlib (Python 3.8+).
+python -m pip install -r requirements.txt   # use a Python that onnxruntime supports (tested with 3.9)
+
+python3 lottomax_check.py --mode main  --numbers 3,11,19,24,32,40,47   # 7 numbers, 1-52
+python3 lottomax_check.py --mode extra --numbers 6,71,90,93            # 4 numbers, 1-99
+python3 lottomax_check.py --file [lottomax-numbers.txt] [--output x.html|x.txt] [--open]
+python3 lottomax_check.py --images [DIR] [--open]                      # OCR LottoMax-NN.jpeg screenshots
+python3 lottomax_check.py --file --date 2026-11-24                     # a specific draw
+```
+
+The exit code is 0 when anything wins and 1 otherwise. That is intentional, not an error.
+
+There are no tests, no linter config and no build step. Every run calls the live PlayNow API.
+
+## Architecture
+
+There are three modules. `lottomax_check.py` is the entry point and imports the other two.
+
+- **`lottomax_check.py`**: fetching, parsing, matching and the CLI.
+  - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response exits with a hint to update `API_URL`.
+  - `fetch_json` uses `urllib` and falls back to `curl` when Python has no SSL root certificates (common with python.org installs on macOS). `certifi` is optional.
+  - `get_draw(None)` walks back from today over draw days (`DRAW_WEEKDAYS` = Tuesday and Friday) until it finds a published draw. An empty response raises `DrawNotFound`.
+  - Draw JSON fields used: `drawNbrs`, `bonusNbr`, `extraNbrs`, `bonusDraws`, `gameBreakdown`, `extraBreakdown`, `drawNbr`, `drawDate` (format `"%b %d, %Y"`).
+  - `bonusDraws` holds the MAXMILLIONS sets first, then the MAXPLUS sets. `split_bonus_draws` divides them using the highest `seqNbr` of prize division 15 (MAXMILLIONS) in `gameBreakdown`. Division 16 is MAXPLUS.
+  - Prize amounts are looked up by matching the description strings in `MAIN_PRIZES` (`"6/7+Bonus"` and so on) against `gameBreakdown`. EXTRA matches in any order (`"n/4"` in `extraBreakdown`). This rule was confirmed against a real ticket.
+  - `out = Report()` is a global that prints and also records every line, so `.txt` output is the console transcript.
+  - `build_results()` produces the results dict that is the contract with `html_report.render()`.
+- **`ticket_ocr.py`**: reads `LottoMax-NN.jpeg` screenshots of the PlayNow app's "My Tickets" screen with RapidOCR. RapidOCR is imported lazily, so the other modes work without it. Parsing is layout-based. It finds anchor labels ("Draw Date", "Your Numbers", "Extra", "Ticket Details", "has won", "Wager ID") and groups number tokens into rows by normalized y position (`ROW_TOLERANCE`). It returns raw rows, and `check_images` validates them with `parse_numbers`.
+- **`html_report.py`**: `render(results, tickets=None)` takes one results dict or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
+
+`--images` flow: OCR each ticket, then pick its draw date (`--date`, else the date on the ticket, else the latest draw). Tickets are grouped by draw date and each group is checked against its own draw. Line labels look like `"LottoMax-01 · line 2"`. Per-ticket totals are recovered by splitting the label on `" · "`, then compared with the app's "has won" amount, and differences are flagged.
+
+## Numbers file format
+
+`lottomax-numbers.txt` has a `1) LottoMax` section (7 numbers per line, no repeats) and a `2) Extra` section (4 numbers per line, repeats allowed). Numbers can be separated by `-`, `,` or spaces. Any line that contains a letter is a section header: `extra` selects the Extra section, `lotto` or `max` selects the main one. Bad lines are collected as errors and shown in the report instead of stopping the run. Blank lines are ignored.

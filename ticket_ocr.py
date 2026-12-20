@@ -1,0 +1,205 @@
+"""
+Read LOTTO MAX ticket screenshots (PlayNow app "My Tickets" screen) with OCR.
+
+OCR uses RapidOCR (pip install rapidocr onnxruntime), which runs locally on
+Windows, macOS and Linux. Its models ship inside the pip package, so no extra
+download or separate OCR program is needed.
+
+    find_ticket_images(folder)   -> sorted list of LottoMax-NN.jpeg paths
+    read_tickets(paths)          -> list of ticket dicts (see parse_ticket)
+"""
+
+import datetime as dt
+import os
+import re
+import warnings
+
+IMAGE_RE = re.compile(r"^lottomax-(\d+)\.jpe?g$", re.IGNORECASE)
+DATE_RE = re.compile(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})",
+                     re.IGNORECASE)
+MONEY_RE = re.compile(r"^\$\s?([\d,]+\.\d{2})$")
+ROW_TOLERANCE = 0.012  # rows are ~0.045 apart (normalized image height)
+
+
+class OCRError(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------- #
+# Finding images
+# --------------------------------------------------------------------------- #
+def find_ticket_images(folder):
+    found = []
+    for name in os.listdir(folder):
+        m = IMAGE_RE.match(name)
+        if m:
+            found.append((int(m.group(1)), os.path.join(folder, name)))
+    return [path for _, path in sorted(found)]
+
+
+# --------------------------------------------------------------------------- #
+# Running OCR
+# --------------------------------------------------------------------------- #
+_ENGINE = None
+
+
+def _engine():
+    """Create the RapidOCR engine once (loading the models takes ~1-2 s)."""
+    global _ENGINE
+    if _ENGINE is None:
+        warnings.filterwarnings("ignore", module="urllib3")  # noisy on some Pythons
+        try:
+            from rapidocr import RapidOCR
+        except ImportError as e:
+            raise OCRError(
+                "Reading images needs RapidOCR. Install it with:\n"
+                "    python -m pip install -r requirements.txt\n"
+                f"({e})") from e
+        _ENGINE = RapidOCR(params={"Global.log_level": "error"})
+    return _ENGINE
+
+
+def _ocr_image(path):
+    """OCR one image -> [ {text, x, y, w, h}, ... ] normalized 0..1, y from the top."""
+    engine = _engine()  # raises a clear OCRError if RapidOCR isn't installed
+    from PIL import Image  # installed together with rapidocr
+
+    with Image.open(path) as im:
+        width, height = im.size
+    result = engine(path)
+    items = []
+    if result.boxes is None:
+        return items
+    for box, text in zip(result.boxes, result.txts):
+        xs = [float(p[0]) for p in box]
+        ys = [float(p[1]) for p in box]
+        items.append({"text": str(text),
+                      "x": min(xs) / width, "y": min(ys) / height,
+                      "w": (max(xs) - min(xs)) / width, "h": (max(ys) - min(ys)) / height})
+    return items
+
+
+def run_ocr(paths):
+    """Return {path: [ {text, x, y, w, h}, ... ]} or {path: {"error": ...}}."""
+    results = {}
+    for path in paths:
+        try:
+            results[path] = _ocr_image(path)
+        except OCRError:
+            raise
+        except Exception as e:  # unreadable image, etc.
+            results[path] = {"error": f"OCR failed: {e}"}
+    return results
+
+
+# --------------------------------------------------------------------------- #
+# Interpreting the OCR text
+# --------------------------------------------------------------------------- #
+def _number_tokens(items, y_min, y_max):
+    """Split OCR items into individual 1-2 digit numbers with estimated x."""
+    tokens = []
+    for it in items:
+        cy = it["y"] + it["h"] / 2
+        if not (y_min < cy < y_max):
+            continue
+        parts = it["text"].split()
+        if not parts or not all(re.fullmatch(r"\d{1,2}", p) for p in parts):
+            continue
+        for i, p in enumerate(parts):
+            x = it["x"] + it["w"] * (i + 0.5) / len(parts)
+            tokens.append({"n": int(p), "x": x, "y": cy})
+    return tokens
+
+
+def _group_rows(tokens):
+    rows = []
+    for t in sorted(tokens, key=lambda t: t["y"]):
+        if rows and abs(rows[-1][-1]["y"] - t["y"]) <= ROW_TOLERANCE:
+            rows[-1].append(t)
+        else:
+            rows.append([t])
+    return [[t["n"] for t in sorted(row, key=lambda t: t["x"])] for row in rows]
+
+
+def _find(items, pattern):
+    rx = re.compile(pattern, re.IGNORECASE)
+    return [it for it in items if rx.search(it["text"])]
+
+
+def parse_ticket(items):
+    """Return dict: draw_date (date|None), main_rows, extra_rows, app_won (float|None),
+    wager_id, errors."""
+    t = {"draw_date": None, "main_rows": [], "extra_rows": [], "app_won": None,
+         "wager_id": None, "errors": []}
+    center = lambda it: it["y"] + it["h"] / 2  # noqa: E731
+
+    # ---- draw date ----
+    label = _find(items, r"draw\s*date")
+    candidates = [it for it in items if DATE_RE.search(it["text"])
+                  and not re.search(r"purchas", it["text"], re.IGNORECASE)]
+    if label:
+        ly = center(label[0])
+        candidates.sort(key=lambda it: abs(center(it) - ly))
+    if candidates:
+        m = DATE_RE.search(candidates[0]["text"])
+        try:
+            t["draw_date"] = dt.datetime.strptime(
+                f"{m.group(1)[:3].title()} {m.group(2)} {m.group(3)}", "%b %d %Y").date()
+        except ValueError:
+            pass
+
+    # ---- "Your ticket has won: $x.xx" ----
+    won_label = _find(items, r"has won")
+    if won_label:
+        wy = center(won_label[0])
+        amounts = [it for it in items if MONEY_RE.match(it["text"].strip())
+                   and 0 < center(it) - wy < 0.12]
+        if amounts:
+            t["app_won"] = float(MONEY_RE.match(amounts[0]["text"].strip()).group(1).replace(",", ""))
+
+    # ---- wager id ----
+    wager = _find(items, r"wager\s*id")
+    if wager:
+        wy = center(wager[0])
+        ids = [it for it in items if re.fullmatch(r"\d{8,}", it["text"].strip())
+               and abs(center(it) - wy) < 0.02]
+        if ids:
+            t["wager_id"] = ids[0]["text"].strip()
+
+    # ---- numbers ----
+    your = _find(items, r"your\s*numbers")
+    if not your:
+        t["errors"].append("could not find 'Your Numbers' on the image")
+        return t
+    top = center(your[0])
+    details = _find(items, r"ticket\s*details")
+    bottom = center(details[0]) if details else 1.0
+    extra_label = [it for it in _find(items, r"^\W*e?x?tra\W*$") if top < center(it) < bottom]
+    extra_y = center(extra_label[0]) if extra_label else None
+
+    main_bottom = extra_y - ROW_TOLERANCE if extra_y else bottom
+    for row in _group_rows(_number_tokens(items, top, main_bottom)):
+        t["main_rows"].append(row)
+    if extra_y:
+        for row in _group_rows(_number_tokens(items, extra_y - ROW_TOLERANCE, extra_y + ROW_TOLERANCE)):
+            t["extra_rows"].append(row)
+    if not t["main_rows"] and not t["extra_rows"]:
+        t["errors"].append("no numbers found under 'Your Numbers'")
+    return t
+
+
+def read_tickets(paths):
+    ocr = run_ocr(paths)
+    tickets = []
+    for path in paths:
+        items = ocr.get(path)
+        name = os.path.basename(path)
+        if isinstance(items, dict):  # {"error": ...}
+            tickets.append({"name": name, "path": path, "draw_date": None, "main_rows": [],
+                            "extra_rows": [], "app_won": None, "wager_id": None,
+                            "errors": [items.get("error", "OCR error")]})
+            continue
+        t = parse_ticket(items or [])
+        t.update(name=name, path=path)
+        tickets.append(t)
+    return tickets

@@ -1,0 +1,28 @@
+# lottomax-check - dependencies
+#
+# Works on Windows, macOS and Linux.
+#
+# PYTHON VERSION: use a Python that onnxruntime supports (tested with 3.9).
+# Very new Pythons may not be supported yet - e.g. onnxruntime has no
+# build for Python 3.15, so `pip install` fails there.
+#
+# Install:  python -m pip install -r requirements.txt
+#
+# Only --images (reading LottoMax-NN.jpeg ticket screenshots) needs these
+# packages. --file and --mode use only the Python standard library and run
+# on any Python 3.8+ with nothing installed.
+
+# OCR engine for --images. Runs locally; its models ship inside the package,
+# so there is no separate OCR program or model download.
+rapidocr>=3.0,<4
+onnxruntime>=1.17
+
+# Used to read the image size (also installed automatically with rapidocr).
+Pillow>=9.0
+
+# Optional: HTTPS certificates. Without it the script falls back to `curl`
+# when Python has no SSL certificates installed (python.org installs on macOS).
+certifi>=2023.7.22
+
+# System requirements (not installable with pip):
+#   - curl : HTTPS fallback only (included with macOS and Windows 10+)
