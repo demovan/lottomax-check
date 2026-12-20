@@ -143,6 +143,8 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .small{font-size:11px}
 .badge.ok{background:var(--good-bg);color:var(--good)}
 .badge.bad{background:#fde2e2;color:#b42318}
+.badge.warn{background:var(--warn-bg);color:var(--warn-text)}
+.badge+.badge{margin-left:6px}
 .warn{background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:12px 16px;margin-top:12px;overflow-wrap:anywhere}
 .warn ul{margin:6px 0 0;padding-left:18px}
 footer{margin-top:32px;font-size:12px;color:var(--muted);display:grid;gap:4px}
@@ -174,7 +176,7 @@ footer{margin-top:32px;font-size:12px;color:var(--muted);display:grid;gap:4px}
       <div class="table-wrap"><table>
         <thead><tr><th>Image</th><th>Draw</th><th class="r">Lines</th><th class="r">Extra</th>
         <th class="r">App says won</th><th class="r">We found</th><th></th></tr></thead>
-        <tbody><tr class=""><td><strong>LottoMax-01.jpeg</strong><div class="dim small"></div></td><td>Dec 08, 2026<div class="dim small"></div></td><td class="r">4</td><td class="r">0</td><td class="r"><span class="dim">-</span></td><td class="r"><strong><span class="dim">-</span></strong></td><td></td></tr><tr class="win-row"><td><strong>LottoMax-02.jpeg</strong><div class="dim small">123456789012</div></td><td>Dec 18, 2026<div class="dim small"></div></td><td class="r">2</td><td class="r">1</td><td class="r">$5.00</td><td class="r"><strong>$639,831.70</strong></td><td><span class="badge bad">differs from app</span></td></tr><tr class="win-row"><td><strong>LottoMax-03.jpeg</strong><div class="dim small"></div></td><td>Dec 18, 2026<div class="dim small"> (latest draw - no date on image)</div></td><td class="r">1</td><td class="r">0</td><td class="r">$6.00</td><td class="r"><strong>$6.00</strong></td><td><span class="badge ok">matches app</span></td></tr></tbody>
+        <tbody><tr class=""><td><strong>LottoMax-01.jpeg</strong><div class="dim small"></div></td><td>Dec 08, 2026<div class="dim small"></div></td><td class="r">4</td><td class="r">0</td><td class="r"><span class="dim">-</span></td><td class="r"><strong><span class="dim">-</span></strong></td><td></td></tr><tr class="win-row"><td><strong>LottoMax-02.jpeg</strong><div class="dim small">123456789012</div></td><td>Dec 18, 2026<div class="dim small"></div></td><td class="r">2</td><td class="r">1</td><td class="r">$5.00</td><td class="r"><strong>$639,831.70</strong></td><td><span class="badge bad">differs from app</span></td></tr><tr class="win-row"><td><strong>LottoMax-03.jpeg</strong><div class="dim small"></div></td><td>Dec 18, 2026<div class="dim small"> (latest draw - no date on image)</div></td><td class="r">1</td><td class="r">0</td><td class="r">$6.00</td><td class="r"><strong>$6.00</strong></td><td><span class="badge ok">matches app</span><span class="badge warn">incomplete · 1 row not read</span></td></tr></tbody>
       </table></div>
     </div>
   </section>

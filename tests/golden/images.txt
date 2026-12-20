@@ -42,6 +42,6 @@ Winning EXTRA   :  11   22   60   74
 TICKETS
   LottoMax-01.jpeg   draw Dec 08, 2026  lines 4  extra 0  app says -        we found -
   LottoMax-02.jpeg   draw Dec 18, 2026  lines 2  extra 1  app says $5.00    we found $639,831.70  <-- differs from the app
-  LottoMax-03.jpeg   draw Dec 18, 2026  lines 1  extra 0  app says $6.00    we found $6.00
+  LottoMax-03.jpeg   draw Dec 18, 2026  lines 1  extra 0  app says $6.00    we found $6.00  <-- incomplete: 1 row not read, check by hand
 
 *** You have a winning selection! Verify your ticket with BCLC. ***

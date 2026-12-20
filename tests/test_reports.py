@@ -44,8 +44,10 @@ class MissingPrizeTest(unittest.TestCase):
         self.assertIn("WINNER 3/7 · - · Free Play", page)
 
 
-def ticket(name, date, main=(), app_won=None):
-    t = Ticket(name=name, path=name, draw_date=date, app_won=app_won)
+def ticket(name, date, main=(), app_won=None, bad_rows=(), errors=()):
+    """A ticket as check_images leaves it: valid rows in .main, every OCR row in .main_rows."""
+    t = Ticket(name=name, path=name, draw_date=date, app_won=app_won, errors=list(errors),
+               main_rows=[list(m) for m in main] + [list(b) for b in bad_rows])
     t.main = [list(m) for m in main]
     t.date_source = "ticket"
     return t
@@ -88,6 +90,54 @@ class TicketOverviewTest(unittest.TestCase):
                      ("LottoMax-01.jpeg", "LottoMax-02.jpeg", "LottoMax-10.jpeg")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('<td class="r">$0.00</td><td class="r"><strong>$0.00</strong></td>', page)
+
+
+class IncompleteTicketTest(unittest.TestCase):
+    """A ticket whose numbers were not all read is flagged, so a $0.00 total isn't trusted."""
+
+    def setUp(self):
+        draw = load_draw()
+        line = [3, 5, 8, 1, 2, 4, 6]  # 3/7 = $6.00
+        self.ok = ticket("LottoMax-01.jpeg", dt.date(2026, 12, 18), [line], app_won=6.0)
+        self.skipped = ticket("LottoMax-02.jpeg", dt.date(2026, 12, 18), [line], app_won=26.0,
+                              bad_rows=[[60, 17, 24, 26, 40, 46, 48], [1, 2]])
+        self.unreadable = ticket("LottoMax-03.jpeg", dt.date(2026, 12, 18),
+                                 errors=["could not find 'Your Numbers' on the image"])
+        self.tickets = [self.ok, self.skipped, self.unreadable]
+        result = lc.build_results(draw, [Selection(line, "", "LottoMax-01.jpeg"),
+                                         Selection(line, "", "LottoMax-02.jpeg")], [])
+        self.groups = [TicketGroup(dt.date(2026, 12, 18), self.tickets, result)]
+        self.rows = lc.summarize_tickets(self.tickets, self.groups)
+
+    def test_summary(self):
+        ok, skipped, unreadable = self.rows
+        self.assertEqual((ok.unread_rows, ok.incomplete, ok.incomplete_reason), (0, False, ""))
+        self.assertEqual((skipped.unread_rows, skipped.incomplete_reason), (2, "2 rows not read"))
+        self.assertEqual((unreadable.unread_rows, unreadable.incomplete_reason), (0, "numbers not read"))
+        self.assertEqual(unreadable.total, 0)  # looks like "no win" - hence the flag
+        self.assertTrue(unreadable.incomplete)
+
+    def test_text_flags(self):
+        table = text_report.render_tickets(self.tickets, self.groups, self.rows, "now") \
+            .split("\nTICKETS\n")[1].splitlines()
+        self.assertTrue(table[0].endswith("we found $6.00"), table[0])
+        self.assertTrue(table[1].endswith(
+            "we found $6.00  <-- differs from the app; incomplete: 2 rows not read, check by hand"),
+            table[1])
+        self.assertTrue(table[2].endswith(
+            "we found $0.00  <-- incomplete: numbers not read, check by hand"), table[2])
+
+    def test_one_row_wording(self):
+        t = ticket("LottoMax-04.jpeg", dt.date(2026, 12, 18), bad_rows=[[60, 1, 2, 3, 4, 5, 6]])
+        row = lc.summarize_tickets([t], [TicketGroup(t.draw_date, [t], None)])[0]
+        self.assertEqual(row.incomplete_reason, "1 row not read")
+
+    def test_html_badges(self):
+        page = html_report.render([self.groups[0].result], tickets=self.rows)
+        self.assertEqual(page.count('class="badge warn"'), 2)
+        self.assertIn('<span class="badge bad">differs from app</span>'
+                      '<span class="badge warn">incomplete · 2 rows not read</span>', page)
+        self.assertIn('<span class="badge warn">incomplete · numbers not read</span>', page)
 
 
 class EmptySectionWordingTest(unittest.TestCase):

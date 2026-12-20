@@ -260,6 +260,8 @@ def tickets_block(tickets):
             check = badge("matches app", "ok")
         else:
             check = ""
+        if t.incomplete:
+            check += badge(f"incomplete · {t.incomplete_reason}", "warn")
         src = {"ticket": "", "--date": " (--date)", "latest": " (latest draw - no date on image)"}
         rows.append(
             f'<tr class="{"win-row" if t.total else ""}"><td><strong>{escape(t.name)}</strong>'
@@ -479,6 +481,8 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .small{font-size:11px}
 .badge.ok{background:var(--good-bg);color:var(--good)}
 .badge.bad{background:#fde2e2;color:#b42318}
+.badge.warn{background:var(--warn-bg);color:var(--warn-text)}
+.badge+.badge{margin-left:6px}
 .warn{background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:12px 16px;margin-top:12px;overflow-wrap:anywhere}
 .warn ul{margin:6px 0 0;padding-left:18px}
 footer{margin-top:32px;font-size:12px;color:var(--muted);display:grid;gap:4px}

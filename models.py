@@ -178,6 +178,20 @@ class TicketSummary:
     wager_id: Optional[str]
     app_won: Optional[float]
     total: Optional[float]  # None when the ticket's draw could not be checked
+    unread_rows: int = 0  # rows OCR found that failed validation, so were not checked
+    read_errors: List[str] = field(default_factory=list)  # the image's numbers could not be read
+
+    @property
+    def incomplete(self):
+        """Some of the ticket's numbers were not checked, so `total` may be too low."""
+        return bool(self.unread_rows or self.read_errors)
+
+    @property
+    def incomplete_reason(self):
+        """e.g. "1 row not read"; "" when the ticket was read completely."""
+        if self.unread_rows:
+            return f"{self.unread_rows} row{'s' if self.unread_rows != 1 else ''} not read"
+        return "numbers not read" if self.read_errors else ""
 
     @property
     def mismatch(self):

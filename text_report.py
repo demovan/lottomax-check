@@ -178,7 +178,12 @@ def render_tickets(tickets, groups, summaries, checked_at):
     parts.append("\nTICKETS")
     for row in summaries:
         app, ours = money(row.app_won), money(row.total)
-        flag = "  <-- differs from the app" if row.mismatch else ""
+        flags = []
+        if row.mismatch:
+            flags.append("differs from the app")
+        if row.incomplete:
+            flags.append(f"incomplete: {row.incomplete_reason}, check by hand")
+        flag = f"  <-- {'; '.join(flags)}" if flags else ""
         parts.append(f"  {row.name:<18} draw {row.draw}  lines {row.lines}  extra {row.extras}  "
                      f"app says {app:<8} we found {ours}{flag}")
     won = any(g.result.won for g in groups if g.result)

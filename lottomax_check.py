@@ -363,7 +363,9 @@ def summarize_tickets(tickets, groups):
             rows[id(t)] = TicketSummary(
                 name=t.name, draw=g.date.strftime(DATE_FMT), date_source=t.date_source,
                 lines=len(t.main), extras=len(t.extra), wager_id=t.wager_id,
-                app_won=t.app_won, total=total)
+                app_won=t.app_won, total=total,
+                unread_rows=len(t.main_rows) + len(t.extra_rows) - len(t.main) - len(t.extra),
+                read_errors=list(t.errors))
     return [rows[id(t)] for t in tickets]
 
 
