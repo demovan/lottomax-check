@@ -42,6 +42,14 @@ def money(x):
 # Matching results
 # --------------------------------------------------------------------------- #
 @dataclass
+class Selection:
+    """One line of numbers to check, before matching."""
+    numbers: List[int]
+    label: str = ""   # shown next to the line, e.g. "LottoMax-01 · line 2"
+    ticket: str = ""  # ticket image name in --images mode, used for per-ticket totals
+
+
+@dataclass
 class MainResult:
     hits: Set[int]
     has_bonus: bool
@@ -72,6 +80,11 @@ class MainLine:
     label: str
     result: MainResult
     bonus: List[BonusResult]
+    ticket: str = ""
+
+    @property
+    def won(self):
+        return bool(self.result.category) or any(b.winners for b in self.bonus)
 
     @property
     def total(self):
@@ -83,6 +96,11 @@ class ExtraLine:
     numbers: List[int]
     label: str
     result: ExtraResult
+    ticket: str = ""
+
+    @property
+    def won(self):
+        return bool(self.result.hits)
 
     @property
     def total(self):
@@ -108,6 +126,10 @@ class DrawResult:
     show_main: bool = True
     show_extra: bool = True
 
+    @property
+    def won(self):
+        return any(line.won for line in self.main) or any(line.won for line in self.extra)
+
 
 # --------------------------------------------------------------------------- #
 # Ticket screenshots (--images)
@@ -129,6 +151,14 @@ class Ticket:
     extra: List[List[int]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     date_source: str = ""  # "ticket", "--date" or "latest"
+
+
+@dataclass
+class TicketGroup:
+    """Tickets that share a draw date, and that draw's result."""
+    date: dt.date
+    tickets: List[Ticket]
+    result: Optional[DrawResult]  # None when no draw was found for the date
 
 
 @dataclass

@@ -37,23 +37,24 @@ UPDATE_GOLDEN=1 python3 -m unittest tests.test_golden # regenerate golden files,
 
 ## Architecture
 
-There are four modules. `lottomax_check.py` is the entry point and imports the other three.
+There are five modules. `lottomax_check.py` is the entry point and imports the other four. Matching happens only in `lottomax_check.build_results()`; the two report modules only format its `DrawResult`.
 
-- **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult`, `Ticket` and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`.
+- **`models.py`**: stdlib-only data types and helpers shared by the other modules. `GameSpec` with `MAIN` (7 numbers, 1-52, no repeats) and `EXTRA` (4 numbers, 1-99, repeats allowed), which `parse_numbers(text, spec)` takes. Dataclasses: `Selection` (a line to check, with its `label` and `ticket`), `MainResult`, `BonusResult`, `ExtraResult`, `MainLine`/`ExtraLine` (with a computed `total`), `DrawResult` (with a computed `won`), `Ticket`, `TicketGroup` (tickets sharing a draw date, with that draw's result or `None`) and `TicketSummary` (with a computed `mismatch`). It also holds `money()`, `is_free_play()` and `DATE_FMT`.
 
-- **`lottomax_check.py`**: fetching, parsing, matching and the CLI.
+- **`lottomax_check.py`**: fetching, parsing, matching and the CLI. It prints nothing except through `main()`.
   - Data source: `API_URL` (`playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/<YYYY-MM-DD>`) is the JSON service behind the PlayNow winning-numbers page. If PlayNow moves it, a non-JSON response exits with a hint to update `API_URL`.
   - `fetch_json` uses `urllib` and falls back to `curl` when Python has no SSL root certificates (common with python.org installs on macOS). `certifi` is optional.
   - `get_draw(None)` walks back from today over draw days (`DRAW_WEEKDAYS` = Tuesday and Friday) until it finds a published draw. An empty response raises `DrawNotFound`.
   - Draw JSON fields used: `drawNbrs`, `bonusNbr`, `extraNbrs`, `bonusDraws`, `gameBreakdown`, `extraBreakdown`, `drawNbr`, `drawDate` (format `"%b %d, %Y"`).
   - `bonusDraws` holds the MAXMILLIONS sets first, then the MAXPLUS sets. `split_bonus_draws` divides them using the highest `seqNbr` of prize division 15 (MAXMILLIONS) in `gameBreakdown`. Division 16 is MAXPLUS.
   - Prize amounts are looked up by matching the description strings in `MAIN_PRIZES` (`"6/7+Bonus"` and so on) against `gameBreakdown`. EXTRA matches in any order (`"n/4"` in `extraBreakdown`). This rule was confirmed against a real ticket.
-  - `out = Report()` is a global that prints and also records every line, so `.txt` output is the console transcript.
-  - `build_results()` produces the `DrawResult` that is the contract with `html_report.render()`.
+  - `build_results(draw, main, extra, ...)` takes lists of `Selection` and produces the `DrawResult` that both reports render.
+  - `main()` prints the text report and writes the same string for `.txt` output, so the console and the `.txt` file always match.
 - **`ticket_ocr.py`**: reads `LottoMax-NN.jpeg` screenshots of the PlayNow app's "My Tickets" screen with RapidOCR. RapidOCR is imported lazily, so the other modes work without it. Parsing is layout-based. It finds anchor labels ("Draw Date", "Your Numbers", "Extra", "Ticket Details", "has won", "Wager ID") and groups number tokens into rows by normalized y position (`ROW_TOLERANCE`). It returns `Ticket` objects with raw rows. `check_images` validates the rows with `parse_numbers` and fills in `Ticket.main`, `.extra`, `.notes` and `.date_source`. The other layout distances (`WON_AMOUNT_MAX_GAP`, `WAGER_ID_ROW_GAP`) are named constants.
+- **`text_report.py`**: `render_single` (`--mode`, `detail` = `--verbose`), `render_file` (`--file`) and `render_tickets` (`--images`). Each returns the whole report as one string, ending with `final_message(won)`. `fmt()` (the `[NN]`/`(NN)` number formatting) lives here.
 - **`html_report.py`**: `render(results, tickets=None)` takes one `DrawResult` or a list of them (one per draw in `--images` mode) and returns a standalone HTML string with inline CSS.
 
-`--images` flow: OCR each ticket, then pick its draw date (`--date`, else the date on the ticket, else the latest draw). Tickets are grouped by draw date and each group is checked against its own draw. Line labels look like `"LottoMax-01 · line 2"`. Per-ticket totals are recovered by splitting the label on `" · "`, then compared with the app's "has won" amount, and differences are flagged.
+`--images` flow: `main()` finds the images, then `check_images(paths, date)` OCRs each ticket and picks its draw date (`--date`, else the date on the ticket, else the latest draw). It returns the tickets and a list of `TicketGroup`, one per draw date, each checked against its own draw. Line labels look like `"LottoMax-01 · line 2"` and are for display only. `summarize_tickets(groups)` adds up each ticket's lines by `line.ticket` and compares the total with the app's "has won" amount, flagging differences. The text TICKETS table is in draw-date order; the HTML one is sorted by name.
 
 ## Numbers file format
 

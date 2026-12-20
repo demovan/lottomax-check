@@ -3,7 +3,7 @@
 import unittest
 
 import lottomax_check as lc
-from models import EXTRA, MAIN, ExtraResult
+from models import EXTRA, MAIN, ExtraResult, Selection
 from tests.helpers import fixture_path, load_draw
 
 
@@ -151,13 +151,25 @@ class ExtraResultTest(unittest.TestCase):
 
 class BuildResultsTest(unittest.TestCase):
     def test_totals_and_labels(self):
-        r = lc.build_results(load_draw(), [[2, 21, 31, 32, 41, 44, 48], [3, 5, 8, 1, 2, 4, 6]],
-                             [[74, 60, 1, 2]], main_labels=["a", "b"], extra_labels=["c"])
+        r = lc.build_results(load_draw(),
+                             [Selection([2, 21, 31, 32, 41, 44, 48], "a", "T1"),
+                              Selection([3, 5, 8, 1, 2, 4, 6], "b", "T2")],
+                             [Selection([74, 60, 1, 2], "c", "T1")])
         self.assertEqual([line.total for line in r.main], [500000.0, 6.0])
         self.assertEqual([line.label for line in r.main], ["a", "b"])
+        self.assertEqual([line.ticket for line in r.main + r.extra], ["T1", "T2", "T1"])
         self.assertEqual(r.extra[0].total, 10.0)
+        self.assertTrue(r.won)
         self.assertEqual((r.draw_no, r.draw_date), (1297, "Dec 18, 2026"))
         self.assertEqual((len(r.mm_sets), len(r.mp_sets)), (12, 75))
+
+    def test_won(self):
+        draw = load_draw()
+        no_win = lc.build_results(draw, [Selection([3, 5, 47, 1, 2, 4, 6])], [Selection([1, 2, 3, 4])])
+        self.assertFalse(no_win.won)
+        bonus_only = lc.build_results(draw, [Selection([1, 2, 10, 15, 36, 40, 45])], [])
+        self.assertTrue(bonus_only.won)  # MAXPLUS 7/7 with 1/7 in the main draw
+        self.assertTrue(lc.build_results(draw, [], [Selection([11, 1, 2, 3])]).won)
 
 
 if __name__ == "__main__":

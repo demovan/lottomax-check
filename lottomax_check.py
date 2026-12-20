@@ -54,9 +54,10 @@ import urllib.request
 import webbrowser
 
 import html_report
+import text_report
 import ticket_ocr
 from models import (DATE_FMT, EXTRA, MAIN, BonusResult, DrawResult, ExtraLine, ExtraResult,
-                    MainLine, MainResult, TicketSummary, is_free_play, money)
+                    MainLine, MainResult, Selection, TicketGroup, TicketSummary)
 
 API_URL = "https://www.playnow.com/bclc-lottery-be/services2/lotto/draw/lmax/{date}"
 USER_AGENT = "Mozilla/5.0 (lottomax-check script)"
@@ -68,25 +69,6 @@ DIV_MAXPLUS = 16
 DEFAULT_FILE = "lottomax-numbers.txt"
 DEFAULT_RESULTS = "lottomax-results.html"
 DEFAULT_TICKET_RESULTS = "lottomax-tickets-results.html"
-
-
-# --------------------------------------------------------------------------- #
-# Output: everything goes to the screen and is kept for the results file
-# --------------------------------------------------------------------------- #
-class Report:
-    def __init__(self):
-        self.lines = []
-
-    def __call__(self, text=""):
-        print(text)
-        self.lines.extend(str(text).split("\n"))
-
-    def save(self, path):
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("\n".join(self.lines).rstrip() + "\n")
-
-
-out = Report()
 
 
 # --------------------------------------------------------------------------- #
@@ -224,20 +206,6 @@ def parse_numbers_file(path):
     return sections[MAIN], sections[EXTRA], errors
 
 
-def fmt(nums, highlight=(), bonus=None):
-    """Matches in [NN], matched bonus in (NN), others plain."""
-    hl = set(highlight)
-    cells = []
-    for n in nums:
-        if n in hl:
-            cells.append(f"[{n:02d}]")
-        elif bonus is not None and n == bonus:
-            cells.append(f"({n:02d})")
-        else:
-            cells.append(f" {n:02d} ")
-    return " ".join(cells)
-
-
 def split_bonus_draws(draw):
     """bonusDraws holds MAXMILLIONS first, then MAXPLUS. The count of each is
     the highest seqNbr of its prize division in gameBreakdown."""
@@ -306,178 +274,45 @@ def extra_result(draw, mine):
 
 
 # --------------------------------------------------------------------------- #
-# Option 1 / 2: single selection from the command line (detailed view)
+# Results: all matching happens here; text_report and html_report only format
 # --------------------------------------------------------------------------- #
-def check_main(draw, mine, verbose=False):
-    winning, bonus = draw["drawNbrs"], draw.get("bonusNbr")
-    r = main_result(draw, mine)
-    hits, has_bonus, category = r.hits, r.has_bonus, r.category
-
-    out("\nMAIN DRAW")
-    out(f"  Winning numbers : {fmt(winning, hits)}   Bonus: {bonus:02d}")
-    out(f"  Your numbers    : {fmt(sorted(mine), hits, bonus if has_bonus else None)}")
-    out(f"  Matched         : {len(hits)}/7" + (" + Bonus" if has_bonus else ""))
-    if category:
-        free = " (Free Play)" if is_free_play(category) else ""
-        out(f"  >>> WINNER: {category} - prize {money(r.amount)}{free}")
-    else:
-        out("  No prize.")
-
-    won = category is not None
-    for b in bonus_results(draw, mine):
-        out(f"\n{b.name} ({len(b.sets)} draws)")
-        if not b.sets:
-            out("  No draws for this date.")
-            continue
-        for i, (s, h) in enumerate(zip(b.sets, b.hits_per_set), 1):
-            mark = ""
-            if i in b.winners:
-                mark = f"  <<< WINNER! prize {money(b.winners[i])} (win or share)"
-            elif len(h) >= 5:
-                mark = f"  ({len(h)}/7 - close, but only 7/7 wins)"
-            if verbose or mark:
-                out(f"  {i:3d}. {fmt(s, h)}{mark}")
-        out(f"  Best match: {len(b.best_hits)}/7" + ("" if b.winners else " - no prize"))
-        won = won or bool(b.winners)
-    return won
-
-
-def check_extra(draw, mine):
-    winning = draw.get("extraNbrs") or []
-    if not winning:
-        out("\nNo EXTRA numbers for this draw.")
-        return False
-    r = extra_result(draw, mine)
-    hits, n = r.hits, len(r.hits)
-    out("\nEXTRA")
-    out(f"  Winning EXTRA : {fmt(winning, hits)}")
-    out(f"  Your EXTRA    : {fmt(mine, hits)}")
-    out(f"  Matched       : {n}/4")
-    if n:
-        out(f"  >>> WINNER: {n}/4 - prize {money(r.amount)}")
-        return True
-    out("  No prize.")
-    return False
-
-
-# --------------------------------------------------------------------------- #
-# Option 3: every selection from a numbers file
-# --------------------------------------------------------------------------- #
-def check_file(draw, path):
-    main_lines, extra_lines, errors = parse_numbers_file(path)
-    out(f"Numbers file: {os.path.abspath(path)}")
-    out("Legend: [NN] = number matches   (NN) = bonus number matches")
-    for e in errors:
-        out(f"WARNING - skipped {e}")
-    return check_lines(draw, main_lines, extra_lines)
-
-
-def check_lines(draw, main_lines, extra_lines, main_labels=None, extra_labels=None):
-    """Text report for a list of 7-number lines and 4-number EXTRA lines."""
-    main_labels = main_labels or [""] * len(main_lines)
-    extra_labels = extra_labels or [""] * len(extra_lines)
-    won = False
-    winning, bonus = draw["drawNbrs"], draw.get("bonusNbr")
+def build_results(draw, main, extra, errors=(), source_file=None,
+                  show_main=True, show_extra=True, notes=()):
+    """Check Selections against one draw. `main` holds 7-number lines, `extra` 4-number lines."""
     mm_sets, mp_sets = split_bonus_draws(draw)
-
-    # ---- 1) LottoMax ---------------------------------------------------------
-    out("\n" + "=" * 78)
-    out("1) LOTTOMAX")
-    out("=" * 78)
-    out(f"Winning numbers : {fmt(winning)}   Bonus: {bonus:02d}")
-    out(f"MAXMILLIONS     : {len(mm_sets)} draws      MAXPLUS: {len(mp_sets)} draws")
-    if not main_lines:
-        out("\n(no LottoMax numbers)")
-    for k, (mine, label) in enumerate(zip(main_lines, main_labels), 1):
-        r = main_result(draw, mine)
-        tag = f"   ({label})" if label else ""
-        out(f"\n#{k}  {fmt(mine, r.hits, bonus if r.has_bonus else None)}{tag}")
-        result = f"{len(r.hits)}/7" + (" + Bonus" if r.has_bonus else "")
-        if r.category:
-            free = " (Free Play)" if is_free_play(r.category) else ""
-            out(f"    Main draw   : {result:<12} >>> WINNER {r.category} - {money(r.amount)}{free}")
-            won = True
-        else:
-            out(f"    Main draw   : {result:<12} no prize")
-
-        for b in bonus_results(draw, mine):
-            label = f"{b.name:<11}"
-            if not b.sets:
-                out(f"    {label} : no draws")
-            elif b.winners:
-                won = True
-                for i, amt in b.winners.items():
-                    out(f"    {label} : 7/7 on set {i:3d}  >>> WINNER {money(amt)} (win or share)")
-            elif not b.best_hits:
-                out(f"    {label} : 0/7 in all {len(b.sets)} sets  no prize")
-            else:
-                out(f"    {label} : {len(b.best_hits)}/7 best (set {b.best_index:3d}: "
-                    f"{fmt(b.sets[b.best_index - 1], b.best_hits)})  no prize")
-
-    # ---- 2) Extra ------------------------------------------------------------
-    out("\n" + "=" * 78)
-    out("2) EXTRA")
-    out("=" * 78)
-    extra_win = draw.get("extraNbrs") or []
-    if not extra_win:
-        out("No EXTRA numbers for this draw.")
-    else:
-        out(f"Winning EXTRA   : {fmt(extra_win)}")
-        if not extra_lines:
-            out("\n(no Extra numbers)")
-        for k, (mine, label) in enumerate(zip(extra_lines, extra_labels), 1):
-            r = extra_result(draw, mine)
-            n = len(r.hits)
-            status = f">>> WINNER {n}/4 - {money(r.amount)}" if n else "no prize"
-            tag = f"   ({label})" if label else ""
-            out(f"\n#{k}  {fmt(mine, r.hits)}    {n}/4  {status}{tag}")
-            won = won or n > 0
-    return won
-
-
-# --------------------------------------------------------------------------- #
-# Structured results (used for the HTML page)
-# --------------------------------------------------------------------------- #
-def build_results(draw, main_lines, extra_lines, errors=(), source_file=None,
-                  show_main=True, show_extra=True, main_labels=None, extra_labels=None,
-                  notes=()):
-    mm_sets, mp_sets = split_bonus_draws(draw)
-    main_labels = main_labels or [""] * len(main_lines)
-    extra_labels = extra_labels or [""] * len(extra_lines)
-    main = [MainLine(mine, label, main_result(draw, mine), bonus_results(draw, mine))
-            for mine, label in zip(main_lines, main_labels)]
-    extra = [ExtraLine(mine, label, extra_result(draw, mine))
-             for mine, label in zip(extra_lines, extra_labels)]
+    main_lines = [MainLine(s.numbers, s.label, main_result(draw, s.numbers),
+                           bonus_results(draw, s.numbers), s.ticket) for s in main]
+    extra_lines = [ExtraLine(s.numbers, s.label, extra_result(draw, s.numbers), s.ticket)
+                   for s in extra]
     return DrawResult(
         draw_no=draw.get("drawNbr"), draw_date=draw.get("drawDate", ""),
         winning=draw["drawNbrs"], bonus=draw.get("bonusNbr"),
         extra_winning=draw.get("extraNbrs") or [],
-        mm_sets=mm_sets, mp_sets=mp_sets, main=main, extra=extra,
-        checked_at=f"{dt.datetime.now():%Y-%m-%d %H:%M}",
+        mm_sets=mm_sets, mp_sets=mp_sets, main=main_lines, extra=extra_lines,
+        checked_at=now_text(),
         errors=list(errors), notes=list(notes),
         source_file=os.path.abspath(source_file) if source_file else None,
         show_main=show_main, show_extra=show_extra,
     )
 
 
+def now_text():
+    return f"{dt.datetime.now():%Y-%m-%d %H:%M}"
+
+
 # --------------------------------------------------------------------------- #
-# Option 4: ticket screenshots
+# --images: ticket screenshots
 # --------------------------------------------------------------------------- #
-def check_images(folder, date_override):
-    """OCR the LottoMax-NN.jpeg images, check each against its own draw.
-    Returns (won, list_of_results, tickets_overview)."""
-    paths = ticket_ocr.find_ticket_images(folder)
-    if not paths:
-        sys.exit(f"No LottoMax-NN.jpeg images found in {os.path.abspath(folder)}")
+def check_images(paths, date_override):
+    """OCR the ticket images and check each ticket against its own draw.
+    Returns (tickets in image order, TicketGroups in draw-date order)."""
     try:
         tickets = ticket_ocr.read_tickets(paths)
     except ticket_ocr.OCRError as e:
         sys.exit(str(e))
-    out(f"Ticket images: {', '.join(t.name for t in tickets)}")
-    out("Legend: [NN] = number matches   (NN) = bonus number matches")
 
     latest = None
-    groups = {}  # draw date -> {"draw": ..., "tickets": [...]}
+    by_date = {}
     for t in tickets:
         t.notes = list(t.errors)
         # validate OCR rows
@@ -499,60 +334,43 @@ def check_images(folder, date_override):
             t.date_source = "latest"
             t.notes.append("no draw date on the image - checked against the latest draw "
                            f"({date.strftime(DATE_FMT)}); use --date to choose another draw")
-        groups.setdefault(date, []).append(t)
+        by_date.setdefault(date, []).append(t)
 
-    won, all_results, overview = False, [], []
-    for date in sorted(groups):
+    groups = []
+    for date in sorted(by_date):
+        group = by_date[date]
         try:
             draw = get_draw(date)
         except DrawNotFound:
-            for t in groups[date]:
+            for t in group:
                 t.notes.append(f"no draw found for {date}")
-                overview.append(_ticket_row(t, date, None))
-                out(f"\nWARNING - {t.name}: no LOTTO MAX draw found for {date}")
+            groups.append(TicketGroup(date, group, None))
             continue
-        main_lines, extra_lines, main_labels, extra_labels, notes = [], [], [], [], []
-        for t in groups[date]:
+        main, extra, notes = [], [], []
+        for t in group:
             short = os.path.splitext(t.name)[0]
-            for i, nums in enumerate(t.main, 1):
-                main_lines.append(nums)
-                main_labels.append(f"{short} · line {i}")
-            for nums in t.extra:
-                extra_lines.append(nums)
-                extra_labels.append(short)
+            main += [Selection(nums, f"{short} · line {i}", t.name) for i, nums in enumerate(t.main, 1)]
+            extra += [Selection(nums, short, t.name) for nums in t.extra]
             notes += [f"{t.name}: {n}" for n in t.notes]
-
-        out("\n" + "#" * 78)
-        out(f"LOTTO MAX draw #{draw.get('drawNbr')} - {draw.get('drawDate')}   "
-            f"[{', '.join(t.name for t in groups[date])}]")
-        out("#" * 78)
-        for n in notes:
-            out(f"NOTE - {n}")
-        won = check_lines(draw, main_lines, extra_lines, main_labels, extra_labels) or won
-        r = build_results(draw, main_lines, extra_lines, main_labels=main_labels,
-                          extra_labels=extra_labels, notes=notes)
-        all_results.append(r)
-        for t in groups[date]:
-            short = os.path.splitext(t.name)[0]
-            total = sum(line.total for line in r.main + r.extra
-                        if line.label.split(" · ")[0] == short)
-            overview.append(_ticket_row(t, date, total))
-
-    out("\nTICKETS")
-    for row in overview:
-        app = money(row.app_won) if row.app_won is not None else "-"
-        ours = f"${row.total:,.2f}" if row.total is not None else "?"
-        flag = "  <-- differs from the app" if row.mismatch else ""
-        out(f"  {row.name:<18} draw {row.draw}  lines {row.lines}  extra {row.extras}  "
-            f"app says {app:<8} we found {ours}{flag}")
-    overview.sort(key=lambda row: row.name)
-    return won, all_results, overview
+        groups.append(TicketGroup(date, group, build_results(draw, main, extra, notes=notes)))
+    return tickets, groups
 
 
-def _ticket_row(t, date, total):
-    return TicketSummary(name=t.name, draw=date.strftime(DATE_FMT), date_source=t.date_source,
-                         lines=len(t.main), extras=len(t.extra), wager_id=t.wager_id,
-                         app_won=t.app_won, total=total)
+def summarize_tickets(groups):
+    """One TicketSummary per ticket, in draw-date order. The total is what we found for
+    the ticket's lines (None when its draw could not be checked)."""
+    rows = []
+    for g in groups:
+        for t in g.tickets:
+            total = None
+            if g.result is not None:
+                total = sum(line.total for line in g.result.main + g.result.extra
+                            if line.ticket == t.name)
+            rows.append(TicketSummary(
+                name=t.name, draw=g.date.strftime(DATE_FMT), date_source=t.date_source,
+                lines=len(t.main), extras=len(t.extra), wager_id=t.wager_id,
+                app_won=t.app_won, total=total))
+    return rows
 
 
 # --------------------------------------------------------------------------- #
@@ -599,17 +417,24 @@ def main():
             p.error("use --images on its own (not with --file/--mode/--numbers)")
         if not os.path.isdir(args.images):
             p.error(f"folder not found: {args.images}")
-        out(f"Checked on {dt.datetime.now():%Y-%m-%d %H:%M}")
-        won, results, overview = check_images(args.images, args.date)
-        out("\n" + ("*** You have a winning selection! Verify your ticket with BCLC. ***"
-                    if won else "Sorry, no winning matches this time."))
+        paths = ticket_ocr.find_ticket_images(args.images)
+        if not paths:
+            sys.exit(f"No LottoMax-NN.jpeg images found in {os.path.abspath(args.images)}")
+        checked_at = now_text()
+        print(f"Reading {len(paths)} ticket image{'s' if len(paths) != 1 else ''}...")
+        tickets, groups = check_images(paths, args.date)
+        summaries = summarize_tickets(groups)
+        text = text_report.render_tickets(tickets, groups, summaries, checked_at)
+        print(text)
         output = args.output or os.path.join(os.path.abspath(args.images), DEFAULT_TICKET_RESULTS)
         if output.lower().endswith((".html", ".htm")):
+            results = [g.result for g in groups if g.result is not None]
             with open(output, "w", encoding="utf-8") as f:
-                f.write(html_report.render(results, tickets=overview))
+                f.write(html_report.render(results, tickets=sorted(summaries, key=lambda s: s.name)))
         else:
-            out.save(output)
+            _save_text(output, text)
         _finish(output, args.open)
+        won = any(g.result.won for g in groups if g.result is not None)
         return 0 if won else 1
 
     if args.file:
@@ -634,34 +459,33 @@ def main():
     except DrawNotFound:
         sys.exit(f"No LOTTO MAX draw found for {args.date} (draws are Tuesday and Friday).")
 
-    out(f"LOTTO MAX draw #{draw.get('drawNbr')} - {draw.get('drawDate')}")
-    out(f"Checked on {dt.datetime.now():%Y-%m-%d %H:%M}")
     if args.file:
         main_lines, extra_lines, errors = parse_numbers_file(args.file)
-        won = check_file(draw, args.file)
-    elif mode == "main":
-        won = check_main(draw, nums, args.verbose)
+        results = build_results(draw, [Selection(n) for n in main_lines],
+                                [Selection(n) for n in extra_lines], errors, args.file)
+        text = text_report.render_file(results)
     else:
-        won = check_extra(draw, nums)
-
-    out("\n" + ("*** You have a winning selection! Verify your ticket with BCLC. ***"
-                if won else "Sorry, no winning matches this time."))
+        selection = [Selection(nums)]
+        results = build_results(draw, selection if mode == "main" else [],
+                                selection if mode == "extra" else [],
+                                show_main=mode == "main", show_extra=mode == "extra")
+        text = text_report.render_single(results, detail=args.verbose)
+    print(text)
 
     if output:
         path = os.path.abspath(output)
         if path.lower().endswith((".html", ".htm")):
-            if args.file:
-                results = build_results(draw, main_lines, extra_lines, errors, args.file)
-            else:
-                results = build_results(draw, [nums] if mode == "main" else [],
-                                        [nums] if mode == "extra" else [],
-                                        show_main=mode == "main", show_extra=mode == "extra")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(html_report.render(results))
         else:
-            out.save(path)
+            _save_text(path, text)
         _finish(path, args.open)
-    return 0 if won else 1
+    return 0 if results.won else 1
+
+
+def _save_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.rstrip() + "\n")
 
 
 def _finish(path, open_it):

@@ -52,7 +52,6 @@ class GoldenOutputTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
-        lc.out = lc.Report()  # the transcript is a module global: start each run empty
         real_get_draw = lc.get_draw
         latest = dt.date.fromisoformat(DRAW_DATE)
         patches = [
@@ -69,8 +68,9 @@ class GoldenOutputTest(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def run_cli(self, *args):
+        self.stdout = io.StringIO()
         with mock.patch.object(sys, "argv", ["lottomax_check.py", *args]), \
-                contextlib.redirect_stdout(io.StringIO()):
+                contextlib.redirect_stdout(self.stdout):
             return lc.main()
 
     def normalize(self, text):
@@ -128,6 +128,18 @@ class GoldenOutputTest(unittest.TestCase):
 
     def test_latest_draw(self):
         self.check("extra-latest.txt", 0, "--mode", "extra", "--numbers", "11,22,60,74")
+
+    def test_console_shows_the_report(self):
+        for args, extra_first_line in (
+                (["--file", fixture_path("numbers.txt")], ""),
+                (["--mode", "main", "--numbers", "2,21,31,32,41,44,48"], ""),
+                (["--images", self.tmp], "Reading 3 ticket images...\n")):
+            output = os.path.join(self.tmp, "report.txt")
+            self.run_cli(*args, "--date", DRAW_DATE, "--output", output)
+            with open(output, encoding="utf-8") as f:
+                report = f.read()
+            self.assertEqual(self.stdout.getvalue(),
+                             f"{extra_first_line}{report}\nResults saved to: {output}\n", args[0])
 
     # --images ----------------------------------------------------------------
     def test_images_text(self):
