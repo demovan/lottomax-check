@@ -8,8 +8,8 @@
 #
 # Install:  python -m pip install -r requirements.txt
 #
-# Only --images (reading LottoMax-NN.jpeg ticket screenshots) needs these
-# packages. --file and --mode use only the Python standard library and run
+# Only --images (reading LottoMax-NN.jpeg ticket screenshots) and the web
+# version (lottomax_web.py) need these packages. --file and --mode use only the Python standard library and run
 # on any Python 3.8+ with nothing installed.
 
 # OCR engine for --images. Runs locally; its models ship inside the package,
@@ -19,6 +19,9 @@ onnxruntime>=1.17
 
 # Used to read the image size (also installed automatically with rapidocr).
 Pillow>=9.0
+
+# Web version (lottomax_web.py). Flask 3.1 still supports Python 3.9.
+Flask>=3.0,<4
 
 # Optional: HTTPS certificates. Without it the script falls back to `curl`
 # when Python has no SSL certificates installed (python.org installs on macOS).

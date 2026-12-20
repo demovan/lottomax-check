@@ -70,12 +70,33 @@ Take a screenshot of a ticket on the PlayNow app's **My Tickets** screen and sav
 
 <img src="LottoMax-00-Example.jpeg" alt="Example ticket screenshot" width="300">
 
+## Web version
+
+A page where you choose ticket screenshots and see the results, with each image next to the numbers that were read from it. It needs the same packages as `--images`, plus Flask (all in `requirements.txt`):
+
+```bash
+python lottomax_web.py              # opens http://127.0.0.1:8000 in your browser
+python lottomax_web.py --lan        # also reachable from your phone on the same Wi-Fi
+python lottomax_web.py --port 8001 --no-browser
+```
+
+- Choose up to 20 JPEG or PNG screenshots (10 MB each). The draw date is optional: by default each ticket is checked against the date on it.
+- Images are read on your computer and never stored. They are deleted as soon as the results page is ready.
+- `--lan` prints an address like `http://192.168.1.20:8000/` to open on your phone. It has **no password**: anyone on the same network can use the page while it runs, so don't use it on public Wi-Fi.
+- iPhone HEIC photos can't be read. Screenshots are PNG, so they work.
+
 ## Tests
 
 The tests run offline against a saved draw and need nothing installed:
 
 ```bash
 python3 -m unittest
+```
+
+The web version's tests need Flask; without it they are skipped. To run everything, use the Python you installed the requirements in:
+
+```bash
+~/.venvs/lottomax/bin/python -m unittest
 ```
 
 ## Disclaimer
