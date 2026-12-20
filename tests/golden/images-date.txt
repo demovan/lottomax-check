@@ -1,0 +1,64 @@
+Checked on <TIMESTAMP>
+Ticket images: LottoMax-01.jpeg, LottoMax-02.jpeg, LottoMax-03.jpeg
+Legend: [NN] = number matches   (NN) = bonus number matches
+
+##############################################################################
+LOTTO MAX draw #1297 - Dec 18, 2026   [LottoMax-01.jpeg, LottoMax-02.jpeg, LottoMax-03.jpeg]
+##############################################################################
+NOTE - LottoMax-03.jpeg: sample OCR warning
+NOTE - LottoMax-03.jpeg: skipped LottoMax row [1, 2, 3]: expected 7 numbers, got 3
+
+==============================================================================
+1) LOTTOMAX
+==============================================================================
+Winning numbers :  03   05   08   15   31   33   35    Bonus: 47
+MAXMILLIONS     : 12 draws      MAXPLUS: 75 draws
+
+#1   04   09   12   28   40   43   52    (LottoMax-01 · line 1)
+    Main draw   : 0/7          no prize
+    MAXMILLIONS : 2/7 best (set  10:  10  [12]  14   19   20   31  [52])  no prize
+    MAXPLUS     : 4/7 best (set  67: [12]  14   25  [28]  37  [40] [52])  no prize
+
+#2  [03]  13  [15]  26  [31]  34   41    (LottoMax-01 · line 2)
+    Main draw   : 3/7          >>> WINNER 3/7 - $6.00 (Free Play)
+    MAXMILLIONS : 2/7 best (set   1:  02   21  [31]  32  [41]  44   48 )  no prize
+    MAXPLUS     : 2/7 best (set  11:  01  [13]  18  [26]  32   36   42 )  no prize
+
+#3  [03]  10   14   21   26   37   49    (LottoMax-01 · line 3)
+    Main draw   : 1/7          no prize
+    MAXMILLIONS : 2/7 best (set   2: [03]  05   06   07   18  [37]  50 )  no prize
+    MAXPLUS     : 3/7 best (set  16:  02  [03]  06  [14]  27   28  [37])  no prize
+
+#4  [05]  06   13   29  [31]  49   50    (LottoMax-01 · line 4)
+    Main draw   : 2/7          no prize
+    MAXMILLIONS : 3/7 best (set   2:  03  [05] [06]  07   18   37  [50])  no prize
+    MAXPLUS     : 4/7 best (set  45: [05] [06]  11  [13]  19   24  [49])  no prize
+
+#5  [03] [05] [08] [15] [31] [33] (47)   (LottoMax-02 · line 1)
+    Main draw   : 6/7 + Bonus  >>> WINNER 6/7+Bonus - $139,821.70
+    MAXMILLIONS : 2/7 best (set   2: [03] [05]  06   07   18   37   50 )  no prize
+    MAXPLUS     : 2/7 best (set   3:  01   04  [05]  22  [33]  45   51 )  no prize
+
+#6   02   21  [31]  32   41   44   48    (LottoMax-02 · line 2)
+    Main draw   : 1/7          no prize
+    MAXMILLIONS : 7/7 on set   1  >>> WINNER $500,000.00 (win or share)
+    MAXPLUS     : 3/7 best (set  17: [02]  04   13   24  [31] [44]  52 )  no prize
+
+#7  [03] [05] [08]  01   02   04   06    (LottoMax-03 · line 1)
+    Main draw   : 3/7          >>> WINNER 3/7 - $6.00 (Free Play)
+    MAXMILLIONS : 3/7 best (set   2: [03] [05] [06]  07   18   37   50 )  no prize
+    MAXPLUS     : 3/7 best (set   3: [01] [04] [05]  22   33   45   51 )  no prize
+
+==============================================================================
+2) EXTRA
+==============================================================================
+Winning EXTRA   :  11   22   60   74 
+
+#1  [74] [60]  01   02     2/4  >>> WINNER 2/4 - $10.00   (LottoMax-02)
+
+TICKETS
+  LottoMax-01.jpeg   draw Dec 18, 2026  lines 4  extra 0  app says -        we found $6.00
+  LottoMax-02.jpeg   draw Dec 18, 2026  lines 2  extra 1  app says $5.00    we found $639,831.70  <-- differs from the app
+  LottoMax-03.jpeg   draw Dec 18, 2026  lines 1  extra 0  app says $6.00    we found $6.00
+
+*** You have a winning selection! Verify your ticket with BCLC. ***

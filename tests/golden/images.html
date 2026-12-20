@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotto Max Results</title>
+<style>
+:root{
+  --bg:#f4f5fb; --surface:#ffffff; --surface-2:#eef0f7; --text:#1b1d2a; --muted:#6b7085;
+  --border:#dfe2ee; --accent:#4f46e5; --accent-2:#7c3aed;
+  --gold-1:#ffe27a; --gold-2:#f5a623; --gold-text:#4a2f00;
+  --purple-1:#c4b5fd; --purple-2:#7c3aed;
+  --win-1:#1e40af; --win-2:#4f46e5;
+  --good:#0f9d58; --good-bg:#e3f6ec; --warn-bg:#fff4e0; --warn-text:#8a5300;
+  --shadow:0 1px 2px rgba(20,20,50,.06),0 8px 24px rgba(20,20,50,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1020; --surface:#181a2e; --surface-2:#22253d; --text:#eceefb; --muted:#9aa0bd;
+    --border:#2c3050; --accent:#8b83ff; --accent-2:#b58bff;
+    --win-1:#3b4fd8; --win-2:#7b6dff;
+    --good:#4ade80; --good-bg:#12321f; --warn-bg:#3a2a0c; --warn-text:#ffcf7a;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
+a{color:var(--accent)}
+code{font-size:12px;word-break:break-all}
+.dim{color:var(--muted)}
+
+/* hero */
+.hero{border-radius:20px;padding:28px;color:#fff;box-shadow:var(--shadow);
+  background:radial-gradient(1200px 400px at 0% 0%,#6d5dfc 0%,transparent 60%),
+             linear-gradient(135deg,#1f2a6b,#3b1d6e)}
+.hero-win{background:radial-gradient(900px 400px at 0% 0%,#ffd45c 0%,transparent 55%),
+             linear-gradient(135deg,#b45309,#7c2d12)}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.85;font-weight:600}
+.hero h1{margin:6px 0 2px;font-size:30px;line-height:1.15}
+.hero p{margin:0 0 20px;opacity:.85}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);
+  border-radius:14px;padding:12px 14px;backdrop-filter:blur(4px)}
+.stat-label{font-size:12px;opacity:.8}
+.stat-value{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-sub{font-size:11px;opacity:.75}
+.stat.good .stat-value{color:#d9ffe6}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 4px;color:var(--muted);font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* balls */
+.balls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ball{--s:40px;width:var(--s);height:var(--s);border-radius:50%;display:inline-grid;place-items:center;
+  font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;flex:none;
+  background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
+.ball.sm{--s:28px;font-size:12px}
+.ball.hit{color:var(--gold-text);border-color:transparent;
+  background:radial-gradient(circle at 32% 28%,#fff8d6 0 12%,var(--gold-1) 30%,var(--gold-2) 100%);
+  box-shadow:0 0 0 3px rgba(245,166,35,.25),0 4px 10px rgba(245,166,35,.35)}
+.ball.bonus{color:#fff;border-color:transparent;
+  background:radial-gradient(circle at 32% 28%,#efe9ff 0 10%,var(--purple-1) 30%,var(--purple-2) 100%);
+  box-shadow:0 0 0 3px rgba(124,58,237,.25)}
+.ball.near{border:2px dashed var(--accent);color:var(--text)}
+.ball.win,.ball.win-extra{color:#fff;border-color:transparent;
+  background:radial-gradient(circle at 32% 28%,#dfe6ff 0 10%,var(--win-2) 35%,var(--win-1) 100%);
+  box-shadow:0 4px 10px rgba(79,70,229,.3)}
+.ball.win-extra{background:radial-gradient(circle at 32% 28%,#d6fff0 0 10%,#14b8a6 35%,#0f766e 100%)}
+.ball.win-bonus{color:#fff;border-color:transparent;
+  background:radial-gradient(circle at 32% 28%,#ffe3ec 0 10%,#f43f5e 35%,#be123c 100%)}
+.plus{color:var(--muted);font-weight:700;margin:0 2px}
+.slot{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.slot small{font-size:10px;color:var(--muted)}
+
+/* sections */
+section{margin-top:28px}
+.section-head{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:16px 18px;box-shadow:var(--shadow);margin-bottom:12px}
+.section-head h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:10px}
+.section-head .num{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;
+  color:#fff;font-size:14px;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.draw-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;min-width:120px}
+.meta{margin-top:10px;font-size:13px;color:var(--muted)}
+
+/* cards */
+.card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.card.winner{border:2px solid var(--gold-2);
+  background:linear-gradient(180deg,rgba(255,226,122,.18),transparent 60%),var(--surface)}
+.win-tag{display:block;margin-top:4px;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap;
+  color:var(--gold-text);background:linear-gradient(135deg,var(--gold-1),var(--gold-2));
+  border-radius:999px;padding:2px 7px}
+.card-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.line-no{font-weight:800;color:var(--muted);min-width:28px;text-align:center}
+.card-head .balls{flex:1}
+.score{text-align:right}
+.score-num{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.pips{display:inline-flex;gap:3px}
+.pips i{width:10px;height:6px;border-radius:3px;background:var(--surface-2);border:1px solid var(--border)}
+.pips i.on{background:var(--gold-2);border-color:var(--gold-2)}
+
+.sub-row{display:grid;grid-template-columns:120px 1fr auto;gap:12px;align-items:center;
+  padding:8px 0 0;margin-top:8px;border-top:1px dashed var(--border)}
+.sub-name{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.sub-name small{display:block;font-weight:500;letter-spacing:0}
+.sub-name.maxmillions{color:#c2410c}
+.sub-name.maxplus{color:var(--accent)}
+.sub-name.extra{color:#0f766e}
+.sub-body{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.set-no{font-size:12px;color:var(--muted);white-space:nowrap}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.muted{background:var(--surface-2);color:var(--muted)}
+.badge.win{background:linear-gradient(135deg,var(--gold-1),var(--gold-2));color:var(--gold-text)}
+.note{font-size:13px;color:var(--muted)}
+.empty{padding:8px 4px}
+
+/* all sets */
+details.all-sets{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:10px 16px;margin-top:10px}
+details.all-sets summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px 18px;margin-top:10px}
+.set-row{display:flex;align-items:center;gap:8px}
+.set-row .ball.sm{--s:26px}
+
+.line-label{font-size:11px;font-weight:600;color:var(--muted);margin:-4px 0 6px;letter-spacing:.02em}
+.draw-block.multi{margin-top:36px;padding-top:4px}
+.draw-block.multi .hero{padding:22px 24px}
+.draw-block.multi .hero h1{font-size:24px}
+.hero.overall{margin-bottom:12px}
+.hero.overall h1{margin-bottom:16px}
+.tickets{margin-top:16px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;
+  padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px;border-bottom:1px dashed var(--border);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tr.win-row td{background:rgba(255,226,122,.12)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:11px}
+.badge.ok{background:var(--good-bg);color:var(--good)}
+.badge.bad{background:#fde2e2;color:#b42318}
+.warn{background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:12px 16px;margin-top:12px;overflow-wrap:anywhere}
+.warn ul{margin:6px 0 0;padding-left:18px}
+footer{margin-top:32px;font-size:12px;color:var(--muted);display:grid;gap:4px}
+
+@media (max-width:700px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .hero{padding:20px}
+  .hero h1{font-size:24px}
+  .ball{--s:34px;font-size:13px}
+  .sub-row{grid-template-columns:1fr;gap:6px}
+  .card-head{gap:10px}
+  .card-head .balls{order:3;flex-basis:100%}
+  .score{margin-left:auto}
+  .label{min-width:0;flex-basis:100%}
+  .tickets th:nth-child(3),.tickets td:nth-child(3),
+  .tickets th:nth-child(4),.tickets td:nth-child(4){display:none}
+  .tickets td,.tickets th{padding:8px 6px}
+  .tickets td:first-child{overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<main>
+  
+  
+  <section class="tickets">
+    <div class="section-head">
+      <h2><span class="num">★</span> Tickets</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Image</th><th>Draw</th><th class="r">Lines</th><th class="r">Extra</th>
+        <th class="r">App says won</th><th class="r">We found</th><th></th></tr></thead>
+        <tbody><tr class=""><td><strong>LottoMax-01.jpeg</strong><div class="dim small"></div></td><td>Dec 08, 2026<div class="dim small"></div></td><td class="r">4</td><td class="r">0</td><td class="r"><span class="dim">-</span></td><td class="r"><strong>?</strong></td><td></td></tr><tr class="win-row"><td><strong>LottoMax-02.jpeg</strong><div class="dim small">123456789012</div></td><td>Dec 18, 2026<div class="dim small"></div></td><td class="r">2</td><td class="r">1</td><td class="r">$5.00</td><td class="r"><strong>$639,831.70</strong></td><td><span class="badge bad">differs from app</span></td></tr><tr class="win-row"><td><strong>LottoMax-03.jpeg</strong><div class="dim small"></div></td><td>Dec 18, 2026<div class="dim small"> (latest draw - no date on image)</div></td><td class="r">1</td><td class="r">0</td><td class="r">$6.00</td><td class="r"><strong>$6.00</strong></td><td><span class="badge ok">matches app</span></td></tr></tbody>
+      </table></div>
+    </div>
+  </section>
+  <div class="legend">
+    <span><span class="ball hit sm">07</span> matched</span>
+    <span><span class="ball bonus sm">07</span> bonus matched</span>
+    <span><span class="ball near sm">07</span> on one of your lines</span>
+    <span><span class="ball sm">07</span> no match</span>
+  </div>
+  
+<div class="draw-block">
+  <header class="hero hero-win">
+    <div class="eyebrow">LOTTO MAX · Draw #1297 · Dec 18, 2026</div>
+    <h1>You have a winning selection!</h1>
+    <p>Verify your ticket with BCLC before celebrating.</p>
+    <div class="stats">
+      <div class="stat "><div class="stat-label">Lines checked</div><div class="stat-value">4</div><div class="stat-sub">3 LottoMax · 1 Extra</div></div>
+      <div class="stat good"><div class="stat-label">Winning selections</div><div class="stat-value">4</div></div>
+      <div class="stat good"><div class="stat-label">Prizes</div><div class="stat-value">$639,837.70</div><div class="stat-sub">win-or-share amounts</div></div>
+      <div class="stat "><div class="stat-label">Best main match</div><div class="stat-value">6/7</div></div>
+    </div>
+  </header>
+  <div class="warn"><strong>Notes</strong><ul><li>LottoMax-03.jpeg: sample OCR warning</li><li>LottoMax-03.jpeg: skipped LottoMax row [1, 2, 3]: expected 7 numbers, got 3</li><li>LottoMax-03.jpeg: no draw date on the image - checked against the latest draw (Dec 18, 2026); use --date to choose another draw</li></ul></div>
+  
+      <section>
+        <div class="section-head">
+          <h2><span class="num">1</span> LottoMax</h2>
+          <div class="draw-line">
+            <span class="label">Winning numbers</span>
+            <div class="balls"><span class="ball win">03</span><span class="ball win">05</span><span class="ball win">08</span><span class="ball win">15</span><span class="ball win">31</span><span class="ball win">33</span><span class="ball win">35</span>
+              <span class="plus">+</span><span class="ball win-bonus">47</span></div>
+          </div>
+          <div class="meta">12 MAXMILLIONS · 75 MAXPLUS sets
+            · only a 7/7 match wins MAXMILLIONS / MAXPLUS</div>
+        </div>
+        
+    <article class="card winner">
+      <div class="line-label">LottoMax-02 · line 1</div>
+      <div class="card-head">
+        <span class="line-no">#1<span class="win-tag">★ WINNER</span></span>
+        <div class="balls"><span class="ball hit">03</span><span class="ball hit">05</span><span class="ball hit">08</span><span class="ball hit">15</span><span class="ball hit">31</span><span class="ball hit">33</span><span class="ball bonus">47</span></div>
+        <div class="score">
+          <div class="score-num">6/7 + Bonus</div>
+          <span class="pips" aria-label="6 of 7"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+        </div>
+      </div>
+      <div class="sub-row main-row">
+        <div class="sub-name main">MAIN DRAW</div>
+        <div class="sub-body dim">6 of 7 numbers + bonus</div>
+        <div class="sub-status"><span class="badge win">WINNER 6/7+Bonus · $139,821.70</span></div>
+      </div>
+      <div class="sub-row"><div class="sub-name maxmillions">MAXMILLIONS<small>12 sets</small></div><div class="sub-body"><span class="set-no">best · set 2</span><div class="balls"><span class="ball hit sm">03</span><span class="ball hit sm">05</span><span class="ball sm">06</span><span class="ball sm">07</span><span class="ball sm">18</span><span class="ball sm">37</span><span class="ball sm">50</span></div></div><div class="sub-status"><span class="badge muted">2/7 · no prize</span></div></div><div class="sub-row"><div class="sub-name maxplus">MAXPLUS<small>75 sets</small></div><div class="sub-body"><span class="set-no">best · set 3</span><div class="balls"><span class="ball sm">01</span><span class="ball sm">04</span><span class="ball hit sm">05</span><span class="ball sm">22</span><span class="ball hit sm">33</span><span class="ball sm">45</span><span class="ball sm">51</span></div></div><div class="sub-status"><span class="badge muted">2/7 · no prize</span></div></div>
+    </article>
+    <article class="card winner">
+      <div class="line-label">LottoMax-02 · line 2</div>
+      <div class="card-head">
+        <span class="line-no">#2<span class="win-tag">★ WINNER</span></span>
+        <div class="balls"><span class="ball">02</span><span class="ball">21</span><span class="ball hit">31</span><span class="ball">32</span><span class="ball">41</span><span class="ball">44</span><span class="ball">48</span></div>
+        <div class="score">
+          <div class="score-num">1/7</div>
+          <span class="pips" aria-label="1 of 7"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div class="sub-row main-row">
+        <div class="sub-name main">MAIN DRAW</div>
+        <div class="sub-body dim">1 of 7 numbers</div>
+        <div class="sub-status"><span class="badge muted">no prize</span></div>
+      </div>
+      <div class="sub-row"><div class="sub-name maxmillions">MAXMILLIONS<small>12 sets</small></div><div class="sub-body"><span class="set-no">set 1</span><div class="balls"><span class="ball hit sm">02</span><span class="ball hit sm">21</span><span class="ball hit sm">31</span><span class="ball hit sm">32</span><span class="ball hit sm">41</span><span class="ball hit sm">44</span><span class="ball hit sm">48</span></div></div><div class="sub-status"><span class="badge win">WINNER 7/7 · $500,000.00</span></div></div><div class="sub-row"><div class="sub-name maxplus">MAXPLUS<small>75 sets</small></div><div class="sub-body"><span class="set-no">best · set 17</span><div class="balls"><span class="ball hit sm">02</span><span class="ball sm">04</span><span class="ball sm">13</span><span class="ball sm">24</span><span class="ball hit sm">31</span><span class="ball hit sm">44</span><span class="ball sm">52</span></div></div><div class="sub-status"><span class="badge muted">3/7 · no prize</span></div></div>
+    </article>
+    <article class="card winner">
+      <div class="line-label">LottoMax-03 · line 1</div>
+      <div class="card-head">
+        <span class="line-no">#3<span class="win-tag">★ WINNER</span></span>
+        <div class="balls"><span class="ball hit">03</span><span class="ball hit">05</span><span class="ball hit">08</span><span class="ball">01</span><span class="ball">02</span><span class="ball">04</span><span class="ball">06</span></div>
+        <div class="score">
+          <div class="score-num">3/7</div>
+          <span class="pips" aria-label="3 of 7"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div class="sub-row main-row">
+        <div class="sub-name main">MAIN DRAW</div>
+        <div class="sub-body dim">3 of 7 numbers</div>
+        <div class="sub-status"><span class="badge win">WINNER 3/7 · $6.00 · Free Play</span></div>
+      </div>
+      <div class="sub-row"><div class="sub-name maxmillions">MAXMILLIONS<small>12 sets</small></div><div class="sub-body"><span class="set-no">best · set 2</span><div class="balls"><span class="ball hit sm">03</span><span class="ball hit sm">05</span><span class="ball hit sm">06</span><span class="ball sm">07</span><span class="ball sm">18</span><span class="ball sm">37</span><span class="ball sm">50</span></div></div><div class="sub-status"><span class="badge muted">3/7 · no prize</span></div></div><div class="sub-row"><div class="sub-name maxplus">MAXPLUS<small>75 sets</small></div><div class="sub-body"><span class="set-no">best · set 3</span><div class="balls"><span class="ball hit sm">01</span><span class="ball hit sm">04</span><span class="ball hit sm">05</span><span class="ball sm">22</span><span class="ball sm">33</span><span class="ball sm">45</span><span class="ball sm">51</span></div></div><div class="sub-status"><span class="badge muted">3/7 · no prize</span></div></div>
+    </article>
+        <details class="all-sets"><summary>All 12 MAXMILLIONS sets drawn</summary><div class="set-grid"><div class="set-row"><span class="set-no">  1</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">21</span><span class="ball near sm">31</span><span class="ball near sm">32</span><span class="ball near sm">41</span><span class="ball near sm">44</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no">  2</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">05</span><span class="ball near sm">06</span><span class="ball sm">07</span><span class="ball sm">18</span><span class="ball sm">37</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no">  3</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">11</span><span class="ball near sm">21</span><span class="ball sm">27</span><span class="ball near sm">33</span><span class="ball near sm">48</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  4</span><div class="balls"><span class="ball near sm">04</span><span class="ball sm">16</span><span class="ball sm">18</span><span class="ball near sm">21</span><span class="ball sm">25</span><span class="ball near sm">31</span><span class="ball sm">37</span></div></div><div class="set-row"><span class="set-no">  5</span><div class="balls"><span class="ball near sm">05</span><span class="ball sm">07</span><span class="ball sm">13</span><span class="ball sm">28</span><span class="ball near sm">47</span><span class="ball near sm">48</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  6</span><div class="balls"><span class="ball near sm">06</span><span class="ball sm">07</span><span class="ball sm">25</span><span class="ball sm">30</span><span class="ball sm">39</span><span class="ball near sm">44</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no">  7</span><div class="balls"><span class="ball sm">07</span><span class="ball sm">13</span><span class="ball sm">22</span><span class="ball sm">27</span><span class="ball near sm">47</span><span class="ball near sm">48</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no">  8</span><div class="balls"><span class="ball near sm">08</span><span class="ball sm">18</span><span class="ball sm">24</span><span class="ball sm">30</span><span class="ball sm">35</span><span class="ball sm">40</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  9</span><div class="balls"><span class="ball near sm">08</span><span class="ball sm">23</span><span class="ball sm">24</span><span class="ball sm">26</span><span class="ball sm">28</span><span class="ball sm">38</span><span class="ball near sm">44</span></div></div><div class="set-row"><span class="set-no"> 10</span><div class="balls"><span class="ball sm">10</span><span class="ball sm">12</span><span class="ball sm">14</span><span class="ball sm">19</span><span class="ball sm">20</span><span class="ball near sm">31</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 11</span><div class="balls"><span class="ball sm">10</span><span class="ball sm">19</span><span class="ball sm">25</span><span class="ball sm">34</span><span class="ball sm">35</span><span class="ball sm">36</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 12</span><div class="balls"><span class="ball sm">13</span><span class="ball sm">14</span><span class="ball sm">23</span><span class="ball near sm">32</span><span class="ball sm">38</span><span class="ball sm">40</span><span class="ball sm">46</span></div></div></div></details>
+        <details class="all-sets"><summary>All 75 MAXPLUS sets drawn</summary><div class="set-grid"><div class="set-row"><span class="set-no">  1</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">02</span><span class="ball sm">10</span><span class="ball near sm">15</span><span class="ball sm">36</span><span class="ball sm">40</span><span class="ball sm">45</span></div></div><div class="set-row"><span class="set-no">  2</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">03</span><span class="ball sm">12</span><span class="ball sm">16</span><span class="ball sm">18</span><span class="ball sm">42</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  3</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">04</span><span class="ball near sm">05</span><span class="ball sm">22</span><span class="ball near sm">33</span><span class="ball sm">45</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  4</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">04</span><span class="ball sm">20</span><span class="ball sm">28</span><span class="ball near sm">31</span><span class="ball sm">37</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  5</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">05</span><span class="ball sm">09</span><span class="ball sm">10</span><span class="ball near sm">21</span><span class="ball sm">25</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no">  6</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">05</span><span class="ball sm">10</span><span class="ball sm">14</span><span class="ball sm">28</span><span class="ball near sm">32</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no">  7</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">05</span><span class="ball sm">29</span><span class="ball sm">39</span><span class="ball sm">40</span><span class="ball sm">45</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no">  8</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">06</span><span class="ball sm">12</span><span class="ball sm">34</span><span class="ball sm">43</span><span class="ball sm">45</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no">  9</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">06</span><span class="ball sm">14</span><span class="ball sm">28</span><span class="ball near sm">44</span><span class="ball sm">46</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no"> 10</span><div class="balls"><span class="ball near sm">01</span><span class="ball sm">09</span><span class="ball sm">20</span><span class="ball sm">23</span><span class="ball sm">40</span><span class="ball sm">50</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no"> 11</span><div class="balls"><span class="ball near sm">01</span><span class="ball sm">13</span><span class="ball sm">18</span><span class="ball sm">26</span><span class="ball near sm">32</span><span class="ball sm">36</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 12</span><div class="balls"><span class="ball near sm">01</span><span class="ball sm">13</span><span class="ball sm">18</span><span class="ball near sm">31</span><span class="ball sm">37</span><span class="ball sm">38</span><span class="ball sm">45</span></div></div><div class="set-row"><span class="set-no"> 13</span><div class="balls"><span class="ball near sm">01</span><span class="ball sm">17</span><span class="ball sm">34</span><span class="ball sm">35</span><span class="ball sm">38</span><span class="ball near sm">41</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 14</span><div class="balls"><span class="ball near sm">01</span><span class="ball near sm">21</span><span class="ball sm">25</span><span class="ball sm">30</span><span class="ball sm">37</span><span class="ball near sm">41</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 15</span><div class="balls"><span class="ball near sm">01</span><span class="ball sm">28</span><span class="ball near sm">32</span><span class="ball sm">37</span><span class="ball sm">38</span><span class="ball sm">40</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no"> 16</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">03</span><span class="ball near sm">06</span><span class="ball sm">14</span><span class="ball sm">27</span><span class="ball sm">28</span><span class="ball sm">37</span></div></div><div class="set-row"><span class="set-no"> 17</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">04</span><span class="ball sm">13</span><span class="ball sm">24</span><span class="ball near sm">31</span><span class="ball near sm">44</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 18</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">06</span><span class="ball near sm">08</span><span class="ball sm">11</span><span class="ball sm">26</span><span class="ball sm">27</span><span class="ball sm">35</span></div></div><div class="set-row"><span class="set-no"> 19</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">08</span><span class="ball sm">12</span><span class="ball sm">13</span><span class="ball sm">19</span><span class="ball sm">40</span><span class="ball sm">43</span></div></div><div class="set-row"><span class="set-no"> 20</span><div class="balls"><span class="ball near sm">02</span><span class="ball sm">09</span><span class="ball sm">18</span><span class="ball sm">35</span><span class="ball sm">37</span><span class="ball near sm">41</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no"> 21</span><div class="balls"><span class="ball near sm">02</span><span class="ball near sm">15</span><span class="ball sm">19</span><span class="ball sm">39</span><span class="ball near sm">41</span><span class="ball sm">45</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 22</span><div class="balls"><span class="ball near sm">02</span><span class="ball sm">16</span><span class="ball sm">22</span><span class="ball sm">29</span><span class="ball sm">36</span><span class="ball near sm">41</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 23</span><div class="balls"><span class="ball near sm">02</span><span class="ball sm">19</span><span class="ball sm">20</span><span class="ball near sm">31</span><span class="ball sm">34</span><span class="ball sm">37</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 24</span><div class="balls"><span class="ball near sm">02</span><span class="ball sm">24</span><span class="ball sm">25</span><span class="ball near sm">31</span><span class="ball near sm">32</span><span class="ball sm">38</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 25</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">04</span><span class="ball near sm">06</span><span class="ball sm">27</span><span class="ball sm">39</span><span class="ball near sm">41</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 26</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">04</span><span class="ball near sm">06</span><span class="ball sm">36</span><span class="ball sm">39</span><span class="ball sm">42</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 27</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">06</span><span class="ball sm">10</span><span class="ball sm">26</span><span class="ball sm">30</span><span class="ball sm">35</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 28</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">06</span><span class="ball sm">19</span><span class="ball near sm">33</span><span class="ball sm">36</span><span class="ball near sm">41</span><span class="ball sm">43</span></div></div><div class="set-row"><span class="set-no"> 29</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">08</span><span class="ball sm">14</span><span class="ball sm">20</span><span class="ball sm">26</span><span class="ball sm">28</span><span class="ball sm">42</span></div></div><div class="set-row"><span class="set-no"> 30</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">11</span><span class="ball sm">18</span><span class="ball sm">27</span><span class="ball sm">28</span><span class="ball sm">42</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 31</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">12</span><span class="ball sm">14</span><span class="ball near sm">15</span><span class="ball sm">20</span><span class="ball sm">27</span><span class="ball sm">29</span></div></div><div class="set-row"><span class="set-no"> 32</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">12</span><span class="ball sm">16</span><span class="ball near sm">21</span><span class="ball sm">34</span><span class="ball sm">38</span><span class="ball near sm">44</span></div></div><div class="set-row"><span class="set-no"> 33</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">14</span><span class="ball sm">24</span><span class="ball sm">37</span><span class="ball sm">45</span><span class="ball near sm">47</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no"> 34</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">16</span><span class="ball sm">22</span><span class="ball sm">35</span><span class="ball sm">37</span><span class="ball sm">43</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no"> 35</span><div class="balls"><span class="ball near sm">03</span><span class="ball sm">16</span><span class="ball near sm">31</span><span class="ball sm">43</span><span class="ball near sm">44</span><span class="ball sm">45</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 36</span><div class="balls"><span class="ball near sm">03</span><span class="ball near sm">21</span><span class="ball sm">27</span><span class="ball near sm">31</span><span class="ball sm">37</span><span class="ball sm">46</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 37</span><div class="balls"><span class="ball near sm">04</span><span class="ball near sm">05</span><span class="ball sm">23</span><span class="ball sm">27</span><span class="ball sm">29</span><span class="ball sm">30</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 38</span><div class="balls"><span class="ball near sm">04</span><span class="ball near sm">05</span><span class="ball sm">28</span><span class="ball sm">36</span><span class="ball near sm">41</span><span class="ball sm">42</span><span class="ball near sm">44</span></div></div><div class="set-row"><span class="set-no"> 39</span><div class="balls"><span class="ball near sm">04</span><span class="ball near sm">06</span><span class="ball sm">07</span><span class="ball sm">09</span><span class="ball sm">18</span><span class="ball sm">35</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 40</span><div class="balls"><span class="ball near sm">04</span><span class="ball near sm">06</span><span class="ball sm">07</span><span class="ball sm">11</span><span class="ball sm">14</span><span class="ball sm">22</span><span class="ball sm">24</span></div></div><div class="set-row"><span class="set-no"> 41</span><div class="balls"><span class="ball near sm">04</span><span class="ball near sm">08</span><span class="ball near sm">15</span><span class="ball sm">37</span><span class="ball sm">40</span><span class="ball near sm">41</span><span class="ball near sm">44</span></div></div><div class="set-row"><span class="set-no"> 42</span><div class="balls"><span class="ball near sm">04</span><span class="ball sm">10</span><span class="ball sm">12</span><span class="ball sm">18</span><span class="ball sm">22</span><span class="ball near sm">44</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 43</span><div class="balls"><span class="ball near sm">04</span><span class="ball sm">18</span><span class="ball sm">34</span><span class="ball sm">35</span><span class="ball sm">40</span><span class="ball near sm">44</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 44</span><div class="balls"><span class="ball near sm">04</span><span class="ball sm">22</span><span class="ball sm">27</span><span class="ball near sm">31</span><span class="ball near sm">32</span><span class="ball sm">35</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 45</span><div class="balls"><span class="ball near sm">05</span><span class="ball near sm">06</span><span class="ball sm">11</span><span class="ball sm">13</span><span class="ball sm">19</span><span class="ball sm">24</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no"> 46</span><div class="balls"><span class="ball near sm">05</span><span class="ball sm">07</span><span class="ball sm">14</span><span class="ball sm">17</span><span class="ball sm">28</span><span class="ball near sm">32</span><span class="ball sm">40</span></div></div><div class="set-row"><span class="set-no"> 47</span><div class="balls"><span class="ball near sm">05</span><span class="ball sm">09</span><span class="ball sm">14</span><span class="ball sm">19</span><span class="ball sm">42</span><span class="ball near sm">47</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 48</span><div class="balls"><span class="ball near sm">05</span><span class="ball sm">14</span><span class="ball sm">19</span><span class="ball sm">22</span><span class="ball sm">27</span><span class="ball near sm">31</span><span class="ball sm">37</span></div></div><div class="set-row"><span class="set-no"> 49</span><div class="balls"><span class="ball near sm">06</span><span class="ball sm">10</span><span class="ball sm">12</span><span class="ball sm">18</span><span class="ball sm">26</span><span class="ball near sm">33</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no"> 50</span><div class="balls"><span class="ball sm">07</span><span class="ball near sm">08</span><span class="ball sm">13</span><span class="ball sm">27</span><span class="ball sm">39</span><span class="ball sm">46</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no"> 51</span><div class="balls"><span class="ball sm">07</span><span class="ball near sm">08</span><span class="ball sm">16</span><span class="ball sm">37</span><span class="ball sm">39</span><span class="ball sm">40</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no"> 52</span><div class="balls"><span class="ball sm">07</span><span class="ball sm">10</span><span class="ball sm">12</span><span class="ball sm">16</span><span class="ball sm">18</span><span class="ball sm">23</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 53</span><div class="balls"><span class="ball sm">07</span><span class="ball sm">17</span><span class="ball sm">26</span><span class="ball sm">28</span><span class="ball sm">30</span><span class="ball near sm">33</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no"> 54</span><div class="balls"><span class="ball sm">07</span><span class="ball sm">19</span><span class="ball sm">24</span><span class="ball sm">34</span><span class="ball sm">45</span><span class="ball sm">46</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no"> 55</span><div class="balls"><span class="ball sm">07</span><span class="ball sm">27</span><span class="ball sm">35</span><span class="ball sm">36</span><span class="ball sm">40</span><span class="ball sm">49</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no"> 56</span><div class="balls"><span class="ball near sm">08</span><span class="ball sm">11</span><span class="ball sm">18</span><span class="ball sm">22</span><span class="ball sm">30</span><span class="ball near sm">41</span><span class="ball sm">49</span></div></div><div class="set-row"><span class="set-no"> 57</span><div class="balls"><span class="ball near sm">08</span><span class="ball sm">13</span><span class="ball sm">22</span><span class="ball sm">28</span><span class="ball near sm">33</span><span class="ball sm">39</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 58</span><div class="balls"><span class="ball near sm">08</span><span class="ball sm">24</span><span class="ball sm">26</span><span class="ball sm">35</span><span class="ball sm">37</span><span class="ball sm">40</span><span class="ball sm">45</span></div></div><div class="set-row"><span class="set-no"> 59</span><div class="balls"><span class="ball sm">09</span><span class="ball sm">10</span><span class="ball sm">18</span><span class="ball sm">19</span><span class="ball sm">35</span><span class="ball sm">38</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no"> 60</span><div class="balls"><span class="ball sm">09</span><span class="ball sm">10</span><span class="ball sm">23</span><span class="ball sm">27</span><span class="ball sm">35</span><span class="ball sm">42</span><span class="ball sm">45</span></div></div><div class="set-row"><span class="set-no"> 61</span><div class="balls"><span class="ball sm">09</span><span class="ball sm">11</span><span class="ball sm">12</span><span class="ball sm">22</span><span class="ball sm">30</span><span class="ball near sm">32</span><span class="ball sm">34</span></div></div><div class="set-row"><span class="set-no"> 62</span><div class="balls"><span class="ball sm">09</span><span class="ball sm">14</span><span class="ball sm">23</span><span class="ball sm">28</span><span class="ball near sm">32</span><span class="ball sm">34</span><span class="ball near sm">48</span></div></div><div class="set-row"><span class="set-no"> 63</span><div class="balls"><span class="ball sm">10</span><span class="ball sm">17</span><span class="ball sm">19</span><span class="ball sm">34</span><span class="ball sm">36</span><span class="ball near sm">41</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 64</span><div class="balls"><span class="ball sm">11</span><span class="ball sm">14</span><span class="ball sm">22</span><span class="ball sm">35</span><span class="ball near sm">41</span><span class="ball sm">45</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no"> 65</span><div class="balls"><span class="ball sm">12</span><span class="ball sm">13</span><span class="ball sm">22</span><span class="ball sm">23</span><span class="ball sm">24</span><span class="ball sm">37</span><span class="ball sm">46</span></div></div><div class="set-row"><span class="set-no"> 66</span><div class="balls"><span class="ball sm">12</span><span class="ball sm">14</span><span class="ball sm">17</span><span class="ball sm">29</span><span class="ball near sm">44</span><span class="ball near sm">48</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 67</span><div class="balls"><span class="ball sm">12</span><span class="ball sm">14</span><span class="ball sm">25</span><span class="ball sm">28</span><span class="ball sm">37</span><span class="ball sm">40</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 68</span><div class="balls"><span class="ball sm">12</span><span class="ball sm">18</span><span class="ball sm">25</span><span class="ball near sm">32</span><span class="ball sm">37</span><span class="ball sm">39</span><span class="ball near sm">44</span></div></div><div class="set-row"><span class="set-no"> 69</span><div class="balls"><span class="ball sm">12</span><span class="ball sm">23</span><span class="ball sm">26</span><span class="ball sm">34</span><span class="ball sm">37</span><span class="ball sm">39</span><span class="ball sm">51</span></div></div><div class="set-row"><span class="set-no"> 70</span><div class="balls"><span class="ball sm">13</span><span class="ball sm">17</span><span class="ball sm">20</span><span class="ball sm">28</span><span class="ball sm">30</span><span class="ball near sm">48</span><span class="ball sm">50</span></div></div><div class="set-row"><span class="set-no"> 71</span><div class="balls"><span class="ball sm">13</span><span class="ball sm">25</span><span class="ball sm">30</span><span class="ball sm">37</span><span class="ball sm">40</span><span class="ball near sm">44</span><span class="ball sm">45</span></div></div><div class="set-row"><span class="set-no"> 72</span><div class="balls"><span class="ball sm">14</span><span class="ball sm">17</span><span class="ball sm">18</span><span class="ball sm">26</span><span class="ball sm">38</span><span class="ball sm">39</span><span class="ball sm">40</span></div></div><div class="set-row"><span class="set-no"> 73</span><div class="balls"><span class="ball sm">17</span><span class="ball near sm">21</span><span class="ball sm">24</span><span class="ball sm">34</span><span class="ball sm">43</span><span class="ball near sm">47</span><span class="ball sm">52</span></div></div><div class="set-row"><span class="set-no"> 74</span><div class="balls"><span class="ball sm">18</span><span class="ball sm">23</span><span class="ball near sm">33</span><span class="ball sm">34</span><span class="ball sm">39</span><span class="ball sm">43</span><span class="ball near sm">47</span></div></div><div class="set-row"><span class="set-no"> 75</span><div class="balls"><span class="ball sm">19</span><span class="ball sm">24</span><span class="ball sm">28</span><span class="ball sm">30</span><span class="ball sm">45</span><span class="ball near sm">48</span><span class="ball sm">49</span></div></div></div></details>
+      </section>
+      <section>
+        <div class="section-head">
+          <h2><span class="num">2</span> Extra</h2>
+          <div class="draw-line">
+            <span class="label">Winning EXTRA</span>
+            <div class="balls"><span class="ball win-extra">11</span><span class="ball win-extra">22</span><span class="ball win-extra">60</span><span class="ball win-extra">74</span></div>
+          </div>
+          <div class="meta">your EXTRA numbers match in any order</div>
+        </div>
+        
+    <article class="card winner">
+      <div class="line-label">LottoMax-02</div>
+      <div class="card-head">
+        <span class="line-no">#1<span class="win-tag">★ WINNER</span></span>
+        <div class="balls"><span class="ball hit">74</span><span class="ball hit">60</span><span class="ball">01</span><span class="ball">02</span></div>
+        <div class="score"><div class="score-num">2/4</div><span class="pips" aria-label="2 of 4"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      </div>
+      <div class="sub-row main-row">
+        <div class="sub-name extra">EXTRA</div>
+        <div class="sub-body dim">2 of 4 numbers</div>
+        <div class="sub-status"><span class="badge win">WINNER 2/4 · $10.00</span></div>
+      </div>
+    </article>
+      </section>
+</div>
+  <footer>
+    
+    <div>Checked <TIMESTAMP> · results from <a href="https://www.playnow.com/lottery/lotto-max-winning-numbers/">PlayNow</a>.
+    Always confirm with the official results.</div>
+  </footer>
+</main>
+</body>
+</html>

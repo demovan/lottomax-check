@@ -59,6 +59,14 @@ Take a screenshot of a ticket on the PlayNow app's **My Tickets** screen and sav
 
 <img src="LottoMax-00-Example.jpeg" alt="Example ticket screenshot" width="300">
 
+## Tests
+
+The tests run offline against a saved draw and need nothing installed:
+
+```bash
+python3 -m unittest
+```
+
 ## Disclaimer
 
 This is an unofficial tool and is not affiliated with BCLC or PlayNow. Always confirm your results with BCLC before you throw a ticket away.

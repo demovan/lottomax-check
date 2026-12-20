@@ -1,0 +1,66 @@
+LOTTO MAX draw #1297 - Dec 18, 2026
+Checked on <TIMESTAMP>
+Numbers file: <FIXTURES>/numbers.txt
+Legend: [NN] = number matches   (NN) = bonus number matches
+WARNING - skipped line 9 (LottoMax) '1,2,3': expected 7 numbers, got 3
+WARNING - skipped line 10 (LottoMax) '01-02-03-04-05-06-53': numbers must be between 1 and 52: [53]
+WARNING - skipped line 11 (LottoMax) '01-01-02-03-04-05-06': numbers must not repeat
+WARNING - skipped line 18 (Extra) '01-02-03-100': numbers must be between 1 and 99: [100]
+WARNING - skipped line 20: unknown section '3) Something else'
+WARNING - skipped line 21: numbers outside a section: '01-02-03-04'
+
+==============================================================================
+1) LOTTOMAX
+==============================================================================
+Winning numbers :  03   05   08   15   31   33   35    Bonus: 47
+MAXMILLIONS     : 12 draws      MAXPLUS: 75 draws
+
+#1  [03] [05] [08]  01   02   04   06 
+    Main draw   : 3/7          >>> WINNER 3/7 - $6.00 (Free Play)
+    MAXMILLIONS : 3/7 best (set   2: [03] [05] [06]  07   18   37   50 )  no prize
+    MAXPLUS     : 3/7 best (set   3: [01] [04] [05]  22   33   45   51 )  no prize
+
+#2  [03] [05] [08] (47)  01   02   04 
+    Main draw   : 3/7 + Bonus  >>> WINNER 3/7+Bonus - $20.00
+    MAXMILLIONS : 2/7 best (set   2: [03] [05]  06   07   18   37   50 )  no prize
+    MAXPLUS     : 3/7 best (set   3: [01] [04] [05]  22   33   45   51 )  no prize
+
+#3  [03] [05] [08] [15] [31] [33] (47)
+    Main draw   : 6/7 + Bonus  >>> WINNER 6/7+Bonus - $139,821.70
+    MAXMILLIONS : 2/7 best (set   2: [03] [05]  06   07   18   37   50 )  no prize
+    MAXPLUS     : 2/7 best (set   3:  01   04  [05]  22  [33]  45   51 )  no prize
+
+#4  [03] [05] [08] [15] [31] [33] [35]
+    Main draw   : 7/7          >>> WINNER 7/7 - $75,000,000.00
+    MAXMILLIONS : 2/7 best (set   2: [03] [05]  06   07   18   37   50 )  no prize
+    MAXPLUS     : 2/7 best (set   3:  01   04  [05]  22  [33]  45   51 )  no prize
+
+#5  [03] [05] (47)  01   02   04   06 
+    Main draw   : 2/7 + Bonus  no prize
+    MAXMILLIONS : 3/7 best (set   2: [03] [05] [06]  07   18   37   50 )  no prize
+    MAXPLUS     : 3/7 best (set   3: [01] [04] [05]  22   33   45   51 )  no prize
+
+#6   02   21  [31]  32   41   44   48 
+    Main draw   : 1/7          no prize
+    MAXMILLIONS : 7/7 on set   1  >>> WINNER $500,000.00 (win or share)
+    MAXPLUS     : 3/7 best (set  17: [02]  04   13   24  [31] [44]  52 )  no prize
+
+#7   01   04   06   07   09   10   12 
+    Main draw   : 0/7          no prize
+    MAXMILLIONS : 2/7 best (set   2:  03   05  [06] [07]  18   37   50 )  no prize
+    MAXPLUS     : 4/7 best (set  39: [04] [06] [07] [09]  18   35   52 )  no prize
+
+==============================================================================
+2) EXTRA
+==============================================================================
+Winning EXTRA   :  11   22   60   74 
+
+#1  [11] [22] [60] [74]    4/4  >>> WINNER 4/4 - $500,000.00
+
+#2  [74] [60]  01   02     2/4  >>> WINNER 2/4 - $10.00
+
+#3   01   02   03   04     0/4  no prize
+
+#4  [11] [11] [11] [11]    1/4  >>> WINNER 1/4 - $1.00
+
+*** You have a winning selection! Verify your ticket with BCLC. ***

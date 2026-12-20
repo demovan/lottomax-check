@@ -21,7 +21,19 @@ python3 lottomax_check.py --file --date 2026-11-24                     # a speci
 
 The exit code is 0 when anything wins and 1 otherwise. That is intentional, not an error.
 
-There are no tests, no linter config and no build step. Every run calls the live PlayNow API.
+There is no linter config and no build step. Every run of the tool calls the live PlayNow API.
+
+## Tests
+
+```bash
+python3 -m unittest                                   # all tests, offline, stdlib only
+python3 -m unittest tests.test_matching               # one module
+UPDATE_GOLDEN=1 python3 -m unittest tests.test_golden # regenerate golden files, then review `git diff tests/golden`
+```
+
+- `tests/fixtures/draw.json` is a real API response (draw #1297, Dec 18, 2026). `tests/helpers.fake_fetch_json` serves it for that date and raises `DrawNotFound` for any other date.
+- `tests/fixtures/ocr_items.json` is RapidOCR's output for `LottoMax-00-Example.jpeg`, so `parse_ticket` is tested without RapidOCR.
+- `tests/test_golden.py` runs `main()` end to end (`--file`, `--mode`, `--images` with stubbed OCR) and compares the `.txt`/`.html` files with `tests/golden/`. Timestamps and the fixtures path are masked. A refactor must leave these files unchanged; regenerate them only for intended output changes.
 
 ## Architecture
 
